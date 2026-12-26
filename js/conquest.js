@@ -215,6 +215,14 @@
     G.save();
   };
 
+  // 自動練功回到戰場：上次的城是我軍的就直接去；是相鄰的敵城就從我軍那側的城門進去；不然回主城
+  C.resume = function (h) {
+    var q = C.ensure(h), last = q.last;
+    if (last && q.own[last] === q.fac) return C.go(last);
+    if (last && C.canEnter(h, last)) { var from = C.ADJ[last].filter(function (n) { return q.own[n] === q.fac; })[0]; return C.go(last, from); }
+    var cap = C.FACTIONS[q.fac].cap; return C.go(q.own[cap] === q.fac ? cap : C.mine(h)[0]);
+  };
+
   // 攻下城池
   C.capture = function (id) {
     var h = G.hero, q = C.ensure(h), prev = q.own[id];

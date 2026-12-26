@@ -326,6 +326,7 @@
       var portal = L.objs.filter(function (o) { return o.kind === 'portal'; })[0];
       A.trip = null;
       if (portal && G.portal) G.interact(portal);
+      else if (S.Conq) S.Conq.resume(h);              // 天下爭霸：回到上次的城池，不去魔域的關卡
       else if (A.lastMaze && S.Maze) S.Maze.go(A.lastMaze);
       else if (A.lastRegion != null && S.Relief) S.Relief.go(A.lastRegion, null, 'wp');
       else G.goFloor(Math.max(1, Math.min(c.maxFloor, A.lastFloor || h.wp[h.diff] || 1)));
@@ -422,6 +423,7 @@
       }
       A.state = '重刷本區'; A.floorT = 0; S.Relief.go(L.region, null, 'wp', true); return;
     }
+    if (S.Conq && !L.city && !L.town) { A.state = '回到天下爭霸的城池'; A.floorT = 0; S.Conq.resume(h); return; }
     if (L.maze) {                                      // 死亡迷宮：找階梯往下；首領層先打首領
       var mex = L.objs.filter(function (o) { return o.kind === 'exit' && o.maze; })[0];
       var mtp = L.objs.filter(function (o) { return o.kind === 'portal' && o.town; })[0];
