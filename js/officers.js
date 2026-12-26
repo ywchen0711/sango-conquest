@@ -46,7 +46,13 @@
     var A = p(a), B = p(b); return '#' + A.map(function (v, i) { return ('0' + Math.round(v + (B[i] - v) * t).toString(16)).slice(-2); }).join('');
   };
   var HUMAN = { spear: 1, archer: 1, halberd: 1, crossbow: 1, heavycav: 1, cavalry: 1, horsearcher: 1, sorcerer: 1, strategist: 1, assassin: 1, shield: 1, general: 1, rattan: 1 };
-  O.isHuman = function (type) { var M = S.MONSTERS[type]; return !!(M && HUMAN[M.sprite]); };
+  O.isHuman = function (type) { var M = S.MONSTERS[type]; return !!(M && (M.gen || PEOPLE[type])); };
+  // 天下爭霸不要怪物：只有人（各軍兵種、山賊盜匪）和真實的動物
+  var PEOPLE = { bandit: 1, banditBow: 1, brigand: 1, desertRaider: 1, xbowman: 1, ironRider: 1, caveShaman: 1 };
+  var ANIMALS = { wolf: 1, snowWolf: 1, boar: 1, bear: 1, iceBear: 1, snake: 1, scorpion: 1, warElephant: 1 };
+  O.ANIMALS = Object.keys(ANIMALS);
+  O.isAnimal = function (type) { return !!ANIMALS[type]; };
+  O.allowed = function (type) { return O.isHuman(type) || O.isAnimal(type); };
   var FKEYS = Object.keys(C.FACTIONS).concat(['neutral']);
   FKEYS.forEach(function (f) {
     var col = C.facOf(f).color, pal = { a: col, b: mix(col, '#d8d0b8', 0.5) };
@@ -282,17 +288,30 @@
     var a = Math.atan2(dy, dx) * 180 / Math.PI, n = ['東', '東南', '南', '西南', '西', '西北', '北', '東北'];
     return '城' + n[(Math.round(a / 45) + 8) % 8] + '方';
   };
+  // 保險：任何地方要生出怪物（魔域關卡、事件、精英召喚…）都換成士兵或動物
+  var spawnM0 = S.spawnMonster;
+  S.spawnMonster = function (L, type, x, y, opts) {
+    var d = opts && opts.def;
+    if (d ? !(d.gen || PEOPLE[type] || ANIMALS[type]) : !O.allowed(type)) {
+      var M = S.MONSTERS[type] || {}, beastLike = /^b_|wolf|bear|tiger|boar|snake|elephant|mammoth|ape|raptor|toad|spider|scorpion/.test(M.sprite || '');
+      var owner = L && L.city && G.hero && G.hero.conq ? G.hero.conq.own[L.city] : 'neutral';
+      type = beastLike ? pick(O.ANIMALS.slice(0, 6)) : O.soldier(owner === (G.hero && G.hero.conq && G.hero.conq.fac) ? 'neutral' : owner || 'neutral');
+      if (opts) { opts = Object.assign({}, opts); delete opts.def; }
+    }
+    return spawnM0.call(this, L, type, x, y, opts);
+  };
   var make0 = C.make;
   C.make = function (id, diff) {
     var L = make0(id, diff), q = C.ensure(G.hero), owner = q.own[id], mine = owner === q.fac;
     var foe = mine ? 'neutral' : owner, cx = L.center.x, cy = L.center.y - 2;
-    var beasts = (L.theme && L.theme.mobs || []).filter(function (t) { return S.MONSTERS[t] && !O.isHuman(t); });
+    var beasts = (L.theme && L.theme.mobs || []).filter(O.isAnimal);
+    if (!beasts.length) beasts = ['wolf', 'boar', 'bear', 'snake'];
     var mobs = []; for (var i = 0; i < 8; i++) mobs.push(O.soldier(i < 5 ? foe : 'neutral'));
     if (beasts.length) mobs.push(pick(beasts));
     L.theme = Object.assign({}, L.theme, { mobs: mobs });
     L.spawns.forEach(function (s) {
       if (s.cityBoss) { s.type = 'g_' + owner; return; }
-      if (!O.isHuman(s.type) && beasts.length && Math.random() < 0.15) return;          // 少數野獸留著
+      if (Math.random() < 0.12) { s.type = pick(beasts); return; }                       // 少數野生動物
       var inner = Math.abs(s.x - cx) < 12 && Math.abs(s.y - cy) < 12;
       s.type = O.soldier(inner || Math.random() < 0.6 ? foe : 'neutral');
     });
