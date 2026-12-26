@@ -369,6 +369,7 @@
         g.fillStyle = '#000'; g.fillRect(X - bw / 2, Y - size * 0.95, bw, px * 2);
         g.fillStyle = e.side === 0 ? '#40d060' : '#e03030'; g.fillRect(X - bw / 2, Y - size * 0.95, bw * Math.max(0, e.hp / e.maxHp), px * 2);
       }
+      if (!e.dead && e.tag) label(g, e.tag, X, Y - size * 1.02, e.side === 0 ? '#d8e4c0' : '#f0c090');   // 武將名字
     });
 
     // 被高的地形擋住時，主角半透明地畫在上面

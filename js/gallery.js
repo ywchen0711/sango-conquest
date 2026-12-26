@@ -101,7 +101,7 @@
         gd.appendChild(card(actor(b.sprite, b.pal, { kind: b.ai === 'caster' ? 'cast' : 'melee', color: S.ELEM_COLOR[b.elem || 'phys'], scale: b.scale || 1.4, size: 112 }),
           '<b style="color:#f0a040">' + b.name + '</b><div class="t">首領・第 ' + (i * 5 + 5) + ' 層<br>' + (AI[b.ai] || b.ai) + (b.elem ? '・' + ELEM[b.elem] : '') + '<br>生命 ×' + b.hp + '　傷害 ×' + b.dmg + '</div>', 'boss'));
       });
-      var rest = Object.keys(S.MONSTERS).filter(function (k) { return !used[k]; });
+      var rest = Object.keys(S.MONSTERS).filter(function (k) { return !used[k] && !S.MONSTERS[k].gen; });
       if (rest.length) { var g3 = section('其他怪物', '出現在各地區的混合怪群'); rest.forEach(function (k) { g3.appendChild(monCard(k, S.MONSTERS[k])); }); }
       if (S.Titan) {
         var gt = section('超巨型巨獸', '身體就是地形，能打的是伸出來的頭、腳、手、觸手；第 2–6 章野外第 3 區的「巨獸」洞口', 'wide');

@@ -1126,7 +1126,8 @@
   // 主角有路徑就沿著路徑量前方的距離 (轉彎、繞牆都跟得上)；位置是牆或看不到就往主角縮
   function minionSlot(L, e, me, dt) {
     var H = heroMotion(me, dt), ranged = e.ai === 'ranged' || e.ai === 'caster';
-    var group = H.mins.filter(function (o) { return (o.ai === 'ranged' || o.ai === 'caster') === ranged; });
+    if (e.general && S.Off) { var gs = S.Off.slot(L, e, me, H); if (gs) return gs; }     // 天下爭霸：武將照陣型站
+    var group = H.mins.filter(function (o) { return !o.general && (o.ai === 'ranged' || o.ai === 'caster') === ranged; });
     var i = Math.max(0, group.indexOf(e)), n = group.length;
     var lead = (ranged ? 1.9 : 3.4) * (H.moving ? 1 : 0.7) + (ranged ? 0 : Math.floor(i / 4) * -0.9);   // 超過 4 隻排第二排
     var col = i % 4, cols = Math.min(4, n - Math.floor(i / 4) * 4), lat = (col - (cols - 1) / 2) * (ranged ? 1.3 : 1.1);
