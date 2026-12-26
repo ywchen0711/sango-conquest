@@ -39,7 +39,41 @@
 
   // ---- 裝備外觀 ----
   var ARMOR_LOOK = [null, ['#8a5a30', '#5a3a1c'], ['#9aa0ac', '#5e6470'], ['#c8a040', '#7a5c20']];
-  var HELM_LOOK = [['#a83a2a', '#6a2018'], ['#8a909c', '#545a66'], ['#c87830', '#6a3a14'], ['#d8b040', '#7a4ab0']];
+  var HELM_METAL = [['#7a5a38', '#4a3420'], ['#8a909c', '#525866'], ['#9aa2ae', '#565e6c'], ['#c09a48', '#6e5420']];
+  // 頭盔點陣：O 輪廓 m 主色 M 暗面 h 亮面 g 金飾 r/R 紅纓 c 寶石；第 5 欄＝頭的中心（面向右），HELM_OY 列＝頭頂
+  var HELMS = [
+    ['...OOOO....',          // 皮盔：圓頂、後頸護片
+     '..OMmmhO...',
+     '..OgggggO..',
+     '..OM.......',
+     '...O.......'],
+    ['.....r.....',          // 鐵盔：盔頂紅纓、前沿帽簷、後頸護片
+     '....rRr....',
+     '....rRr....',
+     '.....g.....',
+     '...OOOOO...',
+     '..OMmmmhO..',
+     '..OgggggOO.',
+     '.OMM.......',
+     '.OM........'],
+    ['.....r.....',          // 鳳翅盔：兩側鳳翅上翹、紅纓
+     '....rRr....',
+     '.O...g...O.',
+     '.hO.OOO.Oh.',
+     '.MhOmmmhOM.',
+     '..OMmmmmhO.',
+     '..OgggggOO.',
+     '.OMM.......',
+     '.OM........'],
+    ['....OgO....',          // 紫金冠：金冠、紫寶石、兩側垂紅纓（雉翎另外畫）
+     '...OgggO...',
+     '..OgcgcgO..',
+     '..OGgggGO..',
+     '..r.....r..',
+     '..R.....R..'],
+  ];
+  var HELM_OY = [1, 4, 4, 2];
+  var BAND = [['..BbbbbbB..', 'Bb.........', 'b..........'], ['..BbbbbbB..', 'Bb.........', '.b.........']];   // 頭巾與飄帶
   var GLOVE = ['#c8a878', '#7a5430', '#7a808c', '#b08a38'];
   var BOOT = ['#8a6a44', '#4a2e18', '#5e6470', '#8a6a2a'];
   var METAL = [['#a0a4ac', '#606670'], ['#c0c6d0', '#707888'], ['#a8c0dc', '#5a6e8c'], ['#c8bc98', '#7a6a40']];
@@ -163,15 +197,35 @@
     }
     var behind = P && P.a < -20;                     // 舉到身後時武器畫在身體後面
     if (behind) drawWeapon();
+    // 披風：穿上鎧甲就有，從肩膀垂到小腿，畫在身體後面（面向右＝左邊是背），走路時下襬擺動
+    if (at >= 0) {
+      var y0 = B.top + 4, y1 = Math.min(B.bot - 2, B.top + (C.sprite === 'cavalry' ? 8 : 11)), wave = frame % 2;
+      var KC = at >= 3 ? ['#7a2e26', '#4a181a', '#b8923a'] : ['#7a2e26', '#4a181a', '#4a181a'];
+      for (var cy2 = y0; cy2 <= y1; cy2++) {
+        var lx = rows[cy2].search(/[^.]/); if (lx < 0) continue;
+        var t = (cy2 - y0) / Math.max(1, y1 - y0), wdt = 1 + Math.round(t * 2) + (cy2 === y1 ? wave : 0);
+        for (var k2 = 1; k2 <= wdt; k2++) put(BX + lx - k2, BY + cy2, k2 === wdt ? KC[2] === KC[1] ? KC[1] : KC[2] : KC[0]);
+      }
+    }
     for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) { var ch = rows[y][x]; if (ch !== '.') put(BX + x, BY + y, pal[ch]); }
-    // 頭盔
-    if (ht >= 0) {
-      var HL = e.helm.lg && e.helm.lg.look && e.helm.lg.look.metal ? [e.helm.lg.look.metal, e.helm.lg.look.gem || shade(e.helm.lg.look.metal, 0.6)] : HELM_LOOK[ht], ty = BY + B.top, cx = Math.round(BX + B.hx);
-      for (y = 0; y < 2; y++) for (x = 0; x < 16; x++) { var c0 = rows[B.top + y][x]; if (c0 !== '.' && c0 !== 's' && c0 !== 'o') put(BX + x, ty + y, HL[0]); }
-      if (ht === 0) { put(cx - 3, ty + 1, HL[0]); put(cx - 3, ty + 2, HL[1]); }
-      else if (ht === 1) { put(cx, ty - 1, HL[1]); put(cx, ty - 2, HL[0]); put(cx + 2, ty + 2, HL[1]); }
-      else if (ht === 2) { put(cx - 1, ty - 1, HL[0]); put(cx + 1, ty - 1, HL[0]); put(cx, ty, HL[1]); }
-      else { put(cx - 1, ty - 1, HL[0]); put(cx + 1, ty - 1, HL[0]); put(cx, ty - 2, HL[0]); put(cx, ty, HL[1]); put(cx, ty - 1, HL[0]); }
+    // 頭盔：照階級畫成三國將軍盔（比頭大一圈、往上往後伸出去，遠看輪廓才明顯）；沒戴頭盔綁頭巾
+    var ty = BY + B.top, cx = Math.round(BX + B.hx), dir = 1;
+    var HC = ht >= 0 ? (e.helm.lg && e.helm.lg.look && e.helm.lg.look.metal ? [e.helm.lg.look.metal, shade(e.helm.lg.look.metal, 0.62)] : HELM_METAL[ht]) : null;
+    var HP = { O: '#1c1610', m: HC && HC[0], M: HC && HC[1], h: HC && shade(HC[0], 1.28), g: '#b8923a', G: '#7a5c22', r: '#a8362a', R: '#6a1e16', c: '#7a4a9a',
+               b: shade(C.pal.a, 0.85), B: shade(C.pal.a, 0.55) };
+    function stamp(T, oy) {               // T：字串陣列，第 5 欄對齊頭的中心，第 oy 列對齊頭頂
+      for (var ry = 0; ry < T.length; ry++) for (var rx = 0; rx < T[ry].length; rx++) { var k = T[ry][rx]; if (k !== '.') put(cx + (rx - 5) * dir, ty + ry - oy, HP[k]); }
+    }
+    if (ht >= 0) stamp(HELMS[ht], HELM_OY[ht]);
+    else stamp(frame % 2 ? BAND[1] : BAND[0], -1);
+    if (ht === 3) {                       // 紫金冠的兩根雉翎：從冠頂往後上方彎、再垂下來，一節亮一節暗
+      var FP = [[1, -3], [1, -4], [1, -5], [0, -6], [0, -7], [-1, -8], [-2, -9], [-3, -9], [-4, -10], [-5, -10], [-6, -10], [-7, -9], [-8, -9], [-9, -8], [-10, -7], [-10, -6]];
+      var sway = frame % 2 ? 1 : 0;
+      for (var fq = 0; fq < 2; fq++) FP.forEach(function (q, n) {
+        if (fq && n < 1) return;
+        var yy = q[1] + (n > 11 ? sway : 0);
+        put(cx + q[0] * dir - fq * 2, ty + yy + fq, (Math.floor(n / 2) % 2) ? '#6a4020' : '#d0b47c');
+      });
     }
     // 盾牌
     var st = tierOf(e.offhand);
