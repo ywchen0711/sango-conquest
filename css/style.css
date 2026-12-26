@@ -305,3 +305,10 @@ p.trait { color: #d8b870; margin: 4px 0; }
 .offdlg h4 { margin: 0 0 8px; color: #d8c890; } .offdlg p { line-height: 1.7; }
 .offdlg .btns { display: flex; gap: 8px; justify-content: flex-end; } .offdlg button { background: #3a3224; border: 1px solid #7a6a48; color: #f0e0b0; padding: 4px 12px; border-radius: 3px; cursor: pointer; }
 .conqbox h3 .cpow { font-size: 12px; color: #d09070; font-weight: normal; margin-left: 12px; margin-right: auto; }
+/* 劇情框 */
+#talkbox { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); min-width: 320px; max-width: 640px; padding: 8px 14px; background: rgba(20,16,12,.86); border: 1px solid #6a5a40; border-radius: 4px; color: #e6dcc4; font-size: 15px; line-height: 1.5; display: none; cursor: pointer; z-index: 30; }
+#talkbox.on { display: block; }
+#talkbox b { color: #d8b878; margin-right: 8px; }
+#talkbox i { float: right; font-style: normal; font-size: 11px; color: #8a9a7a; border: 1px solid #5a6a4a; padding: 0 4px; margin-left: 8px; }
+.otalk { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.otalk span { color: #b0a488; font-size: 13px; }

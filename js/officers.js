@@ -453,7 +453,7 @@
     }).join('');
     return '<div class="offbox"><h3>武將・陣型<button class="x" data-ox="1">✕</button></h3>' + party +
       '<h4>陣型 <small>（軍師智力 ' + z + '）</small></h4><div class="oforms">' + forms + '</div>' +
-      '<h4>武將名冊 <small>' + q.have.length + ' 人</small></h4><table class="olist"><tr><th>名</th><th>兵種</th><th>武</th><th>統</th><th>智</th><th>計策</th><th>狀態</th><th></th></tr>' + rows + '</table>' +
+      '<h4>武將名冊 <small>' + q.have.length + ' 人</small></h4><table class="olist"><tr><th>名</th><th>兵種</th><th>武</th><th>統</th><th>智</th><th>計策</th><th>狀態</th><th></th></tr>' + rows + '</table>' + (S.Talk ? S.Talk.panelHtml() : '') +
       '<p class="hint">隊伍最多六人：軍師一人（不上場，每隔一段時間自動放計策，智力越高能用的陣型越多）＋上場五人（主角與武將四人）。武將的強度看武力（傷害）、統率（生命與防禦），也隨主角等級成長；倒下 40 秒後歸隊。在城裡遇到隨機事件（比武、賊寇襲村、訪賢），或攻下城池時守將投降，都能招到新武將。</p></div>';
   };
   O.toggle = function (force) {

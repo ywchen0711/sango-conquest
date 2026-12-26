@@ -68,6 +68,7 @@
     pump();
   };
 
+  LLM.pump = function () { pump(); };
   function pump() {
     if (LLM.busy || LLM.state !== 'ready' || !LLM.queue.length) return;
     var it = LLM.queue.shift();

@@ -370,6 +370,7 @@
         g.fillStyle = e.side === 0 ? '#40d060' : '#e03030'; g.fillRect(X - bw / 2, Y - size * 0.95, bw * Math.max(0, e.hp / e.maxHp), px * 2);
       }
       if (!e.dead && e.tag) label(g, e.tag, X, Y - size * 1.02, e.side === 0 ? '#d8e4c0' : '#f0c090');   // 武將名字
+      if (!e.dead && e.say) label(g, e.say.length > 22 ? e.say.slice(0, 21) + '…' : e.say, X, Y - size * 1.02 - (e.tag ? 17 * Rd.dpr * Math.max(1, Rd.zoom / 3) : 0), '#ece0c0');   // 對話泡泡
     });
 
     // 被高的地形擋住時，主角半透明地畫在上面
