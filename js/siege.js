@@ -192,6 +192,11 @@
     if (cur.occ >= OCC_MAX) return end(false, '城心被敵軍佔領');
     if (cur.wave >= WAVES.length && !alive().length) return end(true);
   };
+  // ---- 只剩城池：魔域的地城、天下行地區、死亡迷宮都不再進得去，任何走到那裡的路都改回城池 ----
+  var back = function () { G.msg('天下爭霸只在中國地圖的城池裡作戰', '#c0b090'); return C.resume(G.hero); };
+  if (G.goFloor) G.goFloor = back;
+  if (S.Relief) S.Relief.go = back;
+  if (S.Maze) S.Maze.go = back;
   // 測試用
   Sg._skip = function (sec) { if (cur) cur.t += sec; };
   Sg._cur = function () { return cur; };

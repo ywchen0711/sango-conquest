@@ -27,13 +27,12 @@ let trip = [];
 for (let k = 0; k < 14; k++) { await wait(700); trip.push(await ev(() => Sango.G.L.city)); }
 await ev(() => Sango.Auto.toggle(false));
 ok(trip.some(c => c && c !== 'chaisang') && trip[trip.length - 1] === 'chaisang' && await ev(() => Sango.G.hero.inv.length < window._n - 5), 'bag full -> sell in own city -> back ' + [...new Set(trip)].join('>'));
-// 上次在相鄰的敵城 → 回營地後再出發，從我軍那側城門回到那座敵城
+// 魔域的地城、天下行、死亡迷宮都已移除：叫到那裡會回到上次的城
 await ev(() => { const S = Sango; S.Auto.toggle(false); S.Conq.go('kuaiji'); S.Conq.go('chaisang', 'kuaiji'); });
 await wait(300);
-await ev(() => { Sango.G.goFloor(1); }); await wait(500);
-ok(await ev(() => !Sango.G.L.city && !Sango.G.L.town), 'manually in an abyss level: ' + await ev(() => Sango.G.L.areaName || Sango.G.L.floor));
-await ev(() => Sango.Auto.toggle(true)); await wait(4000);
+await ev(() => { Sango.G.goFloor(1); Sango.Relief.go(3); Sango.Maze && Sango.Maze.go(5); }); await wait(500);
+ok(await ev(() => !!Sango.G.L.city), 'abyss floors / regions / maze are gone: stays in cities ' + await ev(() => Sango.G.L.city));
 const r = await ev(() => ({ city: Sango.G.L.city, st: Sango.Auto.state }));
-ok(r.city === 'chaisang', 'auto leaves abyss level and returns to last city ' + JSON.stringify(r));
+ok(r.city === 'chaisang', 'returns to last city ' + JSON.stringify(r));
 ok(errs.length === 0, 'no errors ' + errs.slice(0, 5).join(' | '));
 await b.close();

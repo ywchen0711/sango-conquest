@@ -513,10 +513,9 @@
     function chk(k, label) { return '<label class="chk"><input type="checkbox" data-aset="' + k + '"' + (c[k] ? ' checked' : '') + '> ' + label + '</label>'; }
     var floors = []; for (var f = 1; f <= S.MAX_FLOOR; f++) floors.push([f, '第 ' + f + ' 層' + (f > maxWp ? '（還沒到過）' : '')]);
     return '<h2>自動練功　<small>' + (A.on ? '<span class="on">進行中：' + A.state + '</span>' : '關閉') + '</small></h2>' +
-      '<p class="hint">開啟後角色會自己打怪、用快捷列上的技能、開光環與召喚、撿寶、開寶箱、探索整層。背包滿或藥水用完會自動回營地賣東西、補藥水，再傳送回來。點地圖手動操作時會暫停 2 秒。</p>' +
+      '<p class="hint">開啟後角色會自己打怪、用快捷列上的技能、開光環與召喚、撿寶、開寶箱、探索整層。會自己在城池間推進：等級夠就攻打相鄰的敵城，不夠就回自己的城練功。背包滿或藥水用完會回最近的我軍城池賣東西、補藥水，再回去。點地圖手動操作時會暫停 2 秒。</p>' +
       '<div class="auto-grid">' +
-      '<span>練功方式</span>' + sel('mode', [['push', '清完一層就往下走'], ['farm', '在目前這層反覆刷']]) +
-      '<span>最多到</span>' + sel('maxFloor', floors) +
+      '<span>練功方式</span>' + sel('mode', [['push', '等級夠就攻打相鄰的敵城'], ['farm', '留在目前的城反覆練功']]) +
       '<span>撿取</span>' + sel('pick', [['normal', '全部'], ['magic', '藍色以上'], ['rare', '黃色以上'], ['unique', '只撿傳奇/套裝']]) +
       '<span>回城賣掉</span>' + sel('sell', [['normal', '白色'], ['magic', '白色＋藍色'], ['rare', '白色＋藍色＋黃色']]) +
       '<span>特殊數值不賣</span>' + sel('keep', S.KEEP_LEVELS) +
