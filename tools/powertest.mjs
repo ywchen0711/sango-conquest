@@ -19,19 +19,19 @@ await page.goto('http://local.test/index.html'); await wait(800);
 await ev(() => { const S = Sango; const h = S.newHero('guardian', ''); h.lvl = 20; S.startGame(11, h); S.G.onHeroDeath = () => {}; });
 await wait(800);
 const base = await ev(() => { const S = Sango, h = S.G.hero; return { p: S.Conq.power(h), wan: S.Conq.lvl(h, 'wan'), xu: S.Conq.lvl(h, 'xuchang') }; });
-ok(base.p === 0 && base.wan === 9, 'start: power 0, 宛 lv 9 ' + JSON.stringify(base));
+ok(base.p === 0 && base.wan === 13, 'start: power 0, 宛 lv 13 ' + JSON.stringify(base));
 await ev(() => Sango.Conq.go('wan', 'xuchang')); await wait(600);
 const g0 = await ev(() => Sango.G.L.spawns.filter(s => s.mlvl && !s.cityBoss && Math.abs(s.x - Sango.G.L.center.x) < 9 && Math.abs(s.y - Sango.G.L.center.y) < 9).length);
 // 打下 10 座
 await ev(() => { const S = Sango, q = S.G.hero.conq; ['luoyang', 'runan', 'xiaopei', 'xiapi', 'shouchun', 'jianye', 'pingyuan', 'ye', 'linzi', 'jinyang'].forEach(k => q.own[k] = 'guardian'); });
 const p10 = await ev(() => { const S = Sango, h = S.G.hero; return { p: S.Conq.power(h), wan: S.Conq.lvl(h, 'wan'), own: S.Conq.lvl(h, 'luoyang') }; });
-ok(p10.p === 10 && p10.wan === 29 && p10.own === 9, 'power 10: 敵城 +20 級, 我軍城不加 ' + JSON.stringify(p10));
+ok(p10.p === 10 && p10.wan === 43 && p10.own > 9, 'power 10: 敵城 +30 級, 前線我軍城跟著升 ' + JSON.stringify(p10));
 await ev(() => Sango.Conq.go('wan', 'xuchang', true)); await wait(600);
 const g1 = await ev(() => { const L = Sango.G.L; return { packs: L.spawns.filter(s => s.n === 5 && !s.cityBoss && Math.abs(s.x - L.center.x) < 8 && Math.abs(s.y - L.center.y + 2) < 8).length, lvl: L.mlvl }; });
-ok(g1.packs >= 8 && g1.lvl === 29, 'garrison grows ' + JSON.stringify(g1) + ' (before ~' + g0 + ')');
+ok(g1.packs >= 8 && g1.lvl === 43, 'garrison grows ' + JSON.stringify(g1) + ' (before ~' + g0 + ')');
 await ev(() => { const G = Sango.G; G.me.x = G.L.sideBossAt.x + .5; G.me.y = G.L.sideBossAt.y + 4; G.me.hp = G.me.maxHp = 1e7; }); await wait(1500);
 const boss = await ev(() => { const b = Sango.G.L.ents.find(e => e.cityBoss); return b && { hp: Math.round(b.maxHp), lvl: b.lvl }; });
-ok(boss && boss.lvl >= 29, 'boss at power level ' + JSON.stringify(boss));
+ok(boss && boss.lvl >= 43, 'boss at power level ' + JSON.stringify(boss));
 // 過半：諸侯結盟
 await ev(() => { const S = Sango, q = S.G.hero.conq; Object.keys(q.own).slice(0, 18).forEach(k => q.own[k] = 'guardian'); window._m = []; const m0 = S.G.msg; S.G.msg = function (t) { window._m.push(t); return m0.apply(this, arguments); }; for (let i = 0; i < 6; i++) S.Conq.aiTurn(S.G.hero); });
 const msgs = await ev(() => window._m);

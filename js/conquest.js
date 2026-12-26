@@ -90,10 +90,32 @@
   };
   // 國力：比開局多打下幾座城。敵城每多一座 +2 級、守軍與守將也跟著變強
   C.power = function (h) { var q = C.ensure(h); return Math.max(0, C.mine(h).length - Object.keys(START).filter(function (k) { return START[k] === q.fac; }).length); };
-  C.powerLv = function (h) { return C.power(h) * 2; };
+  C.powerLv = function (h) { return C.power(h) * 3; };
   C.lvl = function (h, id) {
     var q = C.ensure(h), enemy = q.own[id] !== q.fac;
-    return Math.min(95, 2 + C.hops(h, id) * 7 + (enemy ? C.powerLv(h) : 0)) + S.DIFFS[h.diff || 0].mlvl;
+    var eLv = function (k) { return Math.min(95, 4 + C.hops(h, k) * 9 + C.powerLv(h)); };
+    if (enemy) return eLv(id) + S.DIFFS[h.diff || 0].mlvl;
+    // 自己的城：前線城比最強的相鄰敵城低 4 級，在這裡練功剛好追得上；後方城維持原本的等級
+    var lv = 2 + C.hops(h, id) * 7;
+    C.ADJ[id].forEach(function (n) { if (q.own[n] !== q.fac) lv = Math.max(lv, eLv(n) - 4); });
+    return Math.min(95, lv) + S.DIFFS[h.diff || 0].mlvl;
+  };
+  // 等級差：敵城的敵軍比主角高幾級（自己的城沒有懲罰，回城練功）
+  C.gap = function (L) {
+    var h = G.hero; if (!L || !L.city || !h || !h.conq || h.conq.own[L.city] === h.conq.fac) return 0;
+    return Math.max(0, L.mlvl - S.DIFFS[h.diff || 0].mlvl - h.lvl);
+  };
+  C.gapMul = function (g) { return { foe: Math.min(3, 1 + g * 0.1), mine: Math.max(0.2, 1 - g * 0.07) }; };
+  var hitC = S.hit;
+  S.hit = function (src, t, pk) {
+    var g = C.gap(G.L);
+    if (g && pk && src && t && src !== t) {
+      var m = C.gapMul(g), f = 0;
+      if (src.kind === 'mon' && t.side !== 1) f = m.foe;
+      else if (t.kind === 'mon' && src.side !== 1) f = m.mine;
+      if (f) { var q = {}; for (var k in pk) q[k] = typeof pk[k] === 'number' ? pk[k] * f : pk[k]; arguments[2] = q; }
+    }
+    return hitC.apply(this, arguments);
   };
   // 守將名字：每座城固定
   C.general = function (owner, id) {
@@ -220,6 +242,8 @@
     G.refresh();
     var owner = q.own[id];
     G.msg('進入 ' + L.areaName + '　怪物等級 ' + L.mlvl + (owner !== q.fac ? '　守將：' + C.general(owner, id) + (C.powerLv(h) ? '（國力加成 +' + C.powerLv(h) + ' 級）' : '') : ''), '#f0e0a0');
+    var gp = C.gap(L);
+    if (gp) { var gm = C.gapMul(gp); G.msg('等級不足 ' + gp + ' 級！敵軍傷害 ×' + gm.foe.toFixed(1) + '，我軍傷害 ×' + gm.mine.toFixed(2) + '　先回自己的城練功吧', '#e08060'); }
     C.hud();
     G.save();
   };
@@ -414,7 +438,7 @@
       L.ents.forEach(function (e) {
         if (e.sideBoss && !e.cityNamed && !e.dead) {
           e.cityNamed = 1; e.cityBoss = 1;
-          var pw = C.power(G.hero); if (pw) { e.maxHp *= 1 + pw * 0.05; e.hp = e.maxHp; e.dmg *= 1 + pw * 0.025; }
+          var pw = C.power(G.hero); e.maxHp *= 1.5 * (1 + pw * 0.06); e.hp = e.maxHp; e.dmg *= 1.2 * (1 + pw * 0.03);
           e.name = C.facName(G.hero.conq.own[L.city]) + '・' + C.general(G.hero.conq.own[L.city], L.city);
         }
       });

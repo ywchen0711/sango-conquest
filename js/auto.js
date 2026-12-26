@@ -407,12 +407,20 @@
       return;
     }
     if (L.relief) {                                    // 天下行：探索完就往東走到下一區
+      if (L.city && S.Conq && S.Conq.gap(L) > 3) {
+        var cq0 = S.Conq.ensure(h);                  // 等級差太大：退回自己的城練功
+        var home = L.objs.filter(function (o) { return o.kind === 'road' && o.city && cq0.own[o.to] === cq0.fac; })[0];
+        A.state = '等級不足，回城練功'; A.floorT = 0;
+        if (home) S.Conq.go(home.to, L.city, true); else S.Conq.resume(h);
+        return;
+      }
       var rft = A.floorT < 300 ? nextFrontier(L, me) : null;
       if (rft) { A.state = '探索'; if (!go(rft.x, rft.y)) L.seen[Math.floor(rft.y) * L.w + Math.floor(rft.x)] = 1; return; }
       if (L.city && S.Conq) {                        // 天下爭霸：先打守將攻城，攻下後往相鄰的敵城推進
         var cq = S.Conq.ensure(h);
         if (cq.own[L.city] !== cq.fac && L.sideBossAt) { A.state = '攻打守將'; go(L.sideBossAt.x + 0.5, L.sideBossAt.y + 1.5); return; }
         var croad = L.objs.filter(function (o) { return o.kind === 'road' && o.city && cq.own[o.to] !== cq.fac; })[0];
+        if (croad && h.lvl + S.DIFFS[h.diff || 0].mlvl < S.Conq.lvl(h, croad.to) - 2) croad = null;   // 等級不夠就留下來練功
         if (c.mode === 'push' && croad) { A.state = '進軍' + S.Conq.cityName(croad.to); go(croad.x, croad.y); if (dist(me, croad) < 1.5) { A.floorT = 0; S.Relief.travel(croad); } return; }
         A.state = '重刷本城'; A.floorT = 0; S.Conq.go(L.city, null, true); return;
       }
