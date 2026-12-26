@@ -88,7 +88,13 @@
     while (qq.length) { var c = qq.shift(); C.ADJ[c].forEach(function (n) { if (d[n] == null) { d[n] = d[c] + 1; qq.push(n); } }); }
     return d[id] || 0;
   };
-  C.lvl = function (h, id) { return Math.min(95, 2 + C.hops(h, id) * 7) + S.DIFFS[h.diff || 0].mlvl; };
+  // 國力：比開局多打下幾座城。敵城每多一座 +2 級、守軍與守將也跟著變強
+  C.power = function (h) { var q = C.ensure(h); return Math.max(0, C.mine(h).length - Object.keys(START).filter(function (k) { return START[k] === q.fac; }).length); };
+  C.powerLv = function (h) { return C.power(h) * 2; };
+  C.lvl = function (h, id) {
+    var q = C.ensure(h), enemy = q.own[id] !== q.fac;
+    return Math.min(95, 2 + C.hops(h, id) * 7 + (enemy ? C.powerLv(h) : 0)) + S.DIFFS[h.diff || 0].mlvl;
+  };
   // 守將名字：每座城固定
   C.general = function (owner, id) {
     var f = C.facOf(owner), n = 0; for (var i = 0; i < id.length; i++) n = (n * 31 + id.charCodeAt(i)) >>> 0;
@@ -171,9 +177,11 @@
     L.lordAt = null;
     if (!mineCity) {
       var SOL = ['brigand', 'xbowman', 'ironRider', 'desertRaider'];
-      for (var g = 0; g < 6; g++) {
-        var px = cx + [-5, 5, -5, 5, 0, 0][g], py = cy + [-5, -5, 5, 5, 5, -5][g] * .8 | 0;
-        L.spawns.push({ x: px, y: py, type: SOL[g % 4], n: 4, elite: g < 2 ? 'champion' : null, mlvl: lv });
+      var pw = C.power(h), packs = Math.min(12, 6 + Math.floor(pw / 3)), champs = Math.min(packs, 2 + Math.floor(pw / 4)), pn = 4 + Math.floor(pw / 8);
+      for (var g = 0; g < packs; g++) {
+        var px = g < 6 ? cx + [-5, 5, -5, 5, 0, 0][g] : cx + Math.round((Math.random() - 0.5) * 12), py = g < 6 ? cy + [-5, -5, 5, 5, 5, -5][g] * .8 | 0 : cy + Math.round((Math.random() - 0.5) * 12);
+        if (L.solid(px + 0.5, py + 0.5)) { px = cx + (g % 2 ? 3 : -3); py = cy + 3; }
+        L.spawns.push({ x: px, y: py, type: SOL[g % 4], n: pn, elite: g < champs ? 'champion' : null, mlvl: lv });
       }
       L.spawns.push({ x: cx, y: cy - 1, type: 'ironRider', n: 5, elite: 'unique', sideBoss: 1, cityBoss: 1, mlvl: lv, gname: C.general(owner, id) });
       L.sideBossAt = { x: cx, y: cy - 1 };
@@ -211,7 +219,7 @@
     q.last = id;
     G.refresh();
     var owner = q.own[id];
-    G.msg('進入 ' + L.areaName + '　怪物等級 ' + L.mlvl + (owner !== q.fac ? '　守將：' + C.general(owner, id) : ''), '#f0e0a0');
+    G.msg('進入 ' + L.areaName + '　怪物等級 ' + L.mlvl + (owner !== q.fac ? '　守將：' + C.general(owner, id) + (C.powerLv(h) ? '（國力加成 +' + C.powerLv(h) + ' 級）' : '') : ''), '#f0e0a0');
     C.hud();
     G.save();
   };
@@ -302,14 +310,18 @@
     var q = h.conq; q.month++;
     var facs = Object.keys(C.FACTIONS).filter(function (f) { return f !== q.fac && Object.keys(q.own).some(function (k) { return q.own[k] === f; }); });
     var size = function (f) { return Object.keys(q.own).filter(function (k) { return q.own[k] === f; }).length; };
+    var share = size(q.fac) / Object.keys(C.CITIES).length, big = share > 0.5;   // 我軍過半：其他陣營聯手針對我軍
+    var lose = big ? 0.22 + (share - 0.5) * 0.5 : 0.22;
+    if (big && !q.warned) { q.warned = 1; G.msg('各路諸侯見我軍勢大，結盟共抗我軍！', '#ff9070'); }
     facs.forEach(function (f) {
-      if (Math.random() > 0.55) return;
+      if (Math.random() > (big ? 0.75 : 0.55)) return;
       var front = [];
       Object.keys(q.own).forEach(function (k) { if (q.own[k] === f) C.ADJ[k].forEach(function (n) { if (q.own[n] !== f) front.push(n); }); });
       if (!front.length) return;
-      var tgt = front[Math.floor(Math.random() * front.length)], def = q.own[tgt];
+      var mineFront = front.filter(function (n) { return q.own[n] === q.fac; });
+      var tgt = big && mineFront.length && Math.random() < 0.6 ? mineFront[Math.floor(Math.random() * mineFront.length)] : front[Math.floor(Math.random() * front.length)], def = q.own[tgt];
       if (def === q.fac) {                                    // 打我軍：主城與玩家所在的城不會丟
-        if (tgt === C.FACTIONS[q.fac].cap || (G.L && G.L.city === tgt) || Math.random() > 0.22) { G.msg(C.facName(f) + ' 進攻 ' + C.cityName(tgt) + '，被我軍擊退', '#a0c8a0'); return; }
+        if (tgt === C.FACTIONS[q.fac].cap || (G.L && G.L.city === tgt) || Math.random() > lose) { G.msg(C.facName(f) + ' 進攻 ' + C.cityName(tgt) + '，被我軍擊退', '#a0c8a0'); return; }
       }
       var p = def === 'neutral' ? 0.55 : 0.4 + 0.06 * (size(f) - size(def));
       if (Math.random() < Math.max(0.15, Math.min(0.8, p))) {
@@ -349,7 +361,7 @@
       var n = Object.keys(q.own).filter(function (k) { return q.own[k] === f; }).length; if (!n) return '';
       return '<span class="cf' + (f === q.fac ? ' me' : '') + '"><i style="background:' + C.facOf(f).color + '"></i>' + C.facName(f) + ' ' + n + '</span>';
     }).join('');
-    return '<div class="conqbox"><h3>天下爭霸・第 ' + q.month + ' 月<button class="x" data-cx="1">✕</button></h3>' + svg +
+    return '<div class="conqbox"><h3>天下爭霸・第 ' + q.month + ' 月' + (C.powerLv(h) ? '<small class="cpow">國力加成：敵城 +' + C.powerLv(h) + ' 級' + (C.mine(h).length * 2 > Object.keys(C.CITIES).length ? '・諸侯結盟針對我軍' : '') + '</small>' : '') + '<button class="x" data-cx="1">✕</button></h3>' + svg +
       '<div class="cfacs">' + facs + '</div><p class="hint">點我軍的城（亮框）可以直接前往；相鄰的敵城要從我軍城池的城門走過去攻打。打倒城中的守將就能攻下。' + (G.L && !G.L.town ? '' : '') + '</p></div>';
   };
   C.toggleMap = function (force) {
@@ -402,6 +414,7 @@
       L.ents.forEach(function (e) {
         if (e.sideBoss && !e.cityNamed && !e.dead) {
           e.cityNamed = 1; e.cityBoss = 1;
+          var pw = C.power(G.hero); if (pw) { e.maxHp *= 1 + pw * 0.05; e.hp = e.maxHp; e.dmg *= 1 + pw * 0.025; }
           e.name = C.facName(G.hero.conq.own[L.city]) + '・' + C.general(G.hero.conq.own[L.city], L.city);
         }
       });
