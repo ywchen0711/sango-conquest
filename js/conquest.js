@@ -182,6 +182,7 @@
     L.areaName = city.name + '（' + (mineCity ? '我軍' : C.facName(owner)) + '）';
     L.center = { x: cx, y: cy + 2 };
     L.westIn = L.wpAt = L.start = L.center;
+    if (q.own[id] === q.fac) C.addShop(L, id);
     return L;
   };
 
@@ -215,6 +216,64 @@
     G.save();
   };
 
+  // ---- 每座城的特色商店（只有我軍的城開店） ----
+  // slots：主打的裝備部位；rare：黃色裝備機率；pot：藥水價格倍率；runes / elixir：另外賣幾顆符石、幾瓶靈藥
+  C.SHOPS = {
+    beiping:  { g: '幽州良馬', slots: ['boots', 'gloves'] },            jinyang:  { g: '并州鐵器', slots: ['weapon'] },
+    ye:       { g: '河北強弩', slots: ['weapon'], rare: 0.3 },            pingyuan: { g: '青州布帛', slots: ['belt', 'armor'] },
+    linzi:    { g: '齊地海鹽', slots: ['belt'], pot: 0.5 },               puyang:   { g: '兗州甲冑', slots: ['armor', 'helm'] },
+    luoyang:  { g: '帝都珍寶', slots: ['amulet', 'ring1'], rare: 0.5 },   changan:  { g: '西京寶庫', slots: [], rare: 0.4, runes: 2 },
+    tianshui: { g: '隴西弓馬', slots: ['boots', 'weapon'] },              wuwei:    { g: '西涼駿馬', slots: ['boots', 'gloves'], rare: 0.25 },
+    xuchang:  { g: '屯田軍糧', slots: ['belt'], pot: 0.7 },               xiaopei:  { g: '徐州義勇', slots: ['weapon', 'offhand'] },
+    xiapi:    { g: '下邳城防', slots: ['offhand', 'helm'] },              runan:    { g: '汝南名士', slots: ['amulet'], elixir: 2 },
+    shouchun: { g: '淮南珠玉', slots: ['ring1', 'amulet'], rare: 0.3 },   jianye:   { g: '秣陵書畫', slots: ['amulet', 'helm'] },
+    wu:       { g: '吳郡刀劍', slots: ['weapon'], rare: 0.25 },           kuaiji:   { g: '越地青瓷', slots: ['ring1', 'belt'] },
+    wan:      { g: '南陽鐵冶', slots: ['weapon', 'gloves'] },             xinye:    { g: '新野農產', slots: ['boots'], pot: 0.8 },
+    xiangyang:{ g: '荊襄書院', slots: ['helm', 'amulet'], runes: 2, elixir: 1 }, jiangling: { g: '江陵糧倉', slots: ['belt'], pot: 0.6 },
+    jiangxia: { g: '江夏水軍', slots: ['offhand', 'armor'] },             chaisang: { g: '柴桑戰船', slots: ['gloves', 'belt'] },
+    changsha: { g: '長沙藥材', slots: [], pot: 0.5, elixir: 1 },          hanzhong: { g: '五斗米道', slots: ['amulet'], runes: 3 },
+    zitong:   { g: '劍閣鐵甲', slots: ['armor', 'helm'], rare: 0.25 },    chengdu:  { g: '蜀錦', slots: ['armor', 'belt'], rare: 0.35 },
+    jiangzhou:{ g: '巴郡獵戶', slots: ['gloves', 'boots'] },              jianning: { g: '南中藤甲', slots: ['armor', 'offhand'] },
+  };
+  C.shopNote = function (id) {
+    var P = C.SHOPS[id] || { g: '雜貨', slots: [] }, t = [];
+    if (P.slots.length) t.push('主打' + P.slots.map(function (s) { return S.SLOTS[s]; }).join('、'));
+    if (P.rare) t.push('黃色裝備較多');
+    if (P.pot) t.push('藥水 ' + Math.round(P.pot * 10) + ' 折');
+    if (P.runes) t.push('賣符石');
+    if (P.elixir) t.push('賣靈藥');
+    return '特產「' + P.g + '」：' + (t.join('、') || '各式貨品') + '。每升一級重新進貨。';
+  };
+  C.addShop = function (L, id) {
+    if (L.objs.some(function (o) { return o.cityShop; })) return;
+    var c = L.center, P = C.SHOPS[id] || { g: '雜貨' }, x = c.x - 4, y = c.y + 1;
+    if (L.solid(x + 0.5, y + 0.5)) { x = c.x - 2; y = c.y; }
+    L.objs.push({ kind: 'npc', npc: 'shop', cityShop: id, name: C.cityName(id) + '・' + P.g, x: x + 0.5, y: y + 0.5, sprite: 'strategist', pal: { a: '#8a6a3a', b: '#d8c090' } });
+  };
+  var cityStock = {};
+  C.stock = function (id) {
+    var h = G.hero, P = C.SHOPS[id] || { slots: [] }, lv = Math.max(C.lvl(h, id), h.lvl), cur = cityStock[id];
+    if (cur && cur.lvl === h.lvl && cur.diff === h.diff) return cur.items;
+    var items = [];
+    for (var i = 0; i < 12; i++) {
+      var slot = P.slots.length && Math.random() < 0.7 ? P.slots[Math.floor(Math.random() * P.slots.length)] : undefined;
+      var qq = Math.random() < (P.rare || 0.1) ? 'rare' : Math.random() < 0.7 ? 'magic' : 'normal';
+      items.push(S.makeItem(lv, qq, { cls: h.cls, slot: slot }));
+    }
+    if (S.makeRune) for (i = 0; i < (P.runes || 0); i++) items.push(S.makeRune(S.rollRune(lv)));
+    for (i = 0; i < (P.elixir || 0); i++) items.push(S.makeElixir(Math.random() < 0.5 ? 'skill' : 'stat'));
+    cityStock[id] = { lvl: h.lvl, diff: h.diff, items: items };
+    return items;
+  };
+  var interact0 = G.interact;
+  G.interact = function (o) {
+    if (o && o.kind === 'npc' && o.npc === 'shop') {
+      if (o.cityShop) { G.stock = C.stock(o.cityShop); G.stockLvl = G.hero.lvl; G.shopTitle = o.name; G.shopNote = C.shopNote(o.cityShop); G.potMul = (C.SHOPS[o.cityShop] || {}).pot || 1; G.stockCity = 1; }
+      else { if (G.stockCity) G.stock = null; G.stockCity = 0; G.shopTitle = null; G.shopNote = null; G.potMul = 1; }
+    }
+    return interact0.apply(this, arguments);
+  };
+
   // 自動練功回到戰場：上次的城是我軍的就直接去；是相鄰的敵城就從我軍那側的城門進去；不然回主城
   C.resume = function (h) {
     var q = C.ensure(h), last = q.last;
@@ -230,7 +289,7 @@
     q.own[id] = q.fac;
     G.msg('★ 攻下了 ' + C.cityName(id) + '！（原屬 ' + C.facName(prev) + '）', '#ffd070');
     S.sound && S.sound('levelup', G.me);
-    if (G.L && G.L.city === id) G.L.areaName = C.cityName(id) + '（我軍）';
+    if (G.L && G.L.city === id) { G.L.areaName = C.cityName(id) + '（我軍）'; C.addShop(G.L, id); G.msg('城裡的「' + (C.SHOPS[id] || { g: '雜貨' }).g + '」商店開張了', '#e0d0a0'); }
     var gold = 200 + C.lvl(h, id) * 40; h.gold += gold; G.msg('獲得軍資 ' + gold + ' 金', '#e0c060');
     if (prev !== 'neutral' && !Object.keys(q.own).some(function (k) { return q.own[k] === prev; })) G.msg(C.facName(prev) + ' 滅亡了！', '#ff9060');
     C.aiTurn(h);

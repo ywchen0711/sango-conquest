@@ -191,8 +191,9 @@
     G.me.hp = G.me.maxHp; G.me.mp = G.me.maxMp;
     enter(G.town, G.town.start.x, G.town.start.y);
     Rd.resize(canvas);
+    if (S.Conq) S.Conq.resume(hero);              // 天下爭霸：直接回到上次存檔的城
     G.save();
-    G.msg('歡迎，' + hero.name + '。走到傳送點（藍色石台）進入地城。按 H 看操作說明。', '#f0e0a0');
+    G.msg(S.Conq ? '歡迎，' + hero.name + '。按 G 看天下地圖、F 編組武將；我軍城裡有特色商店。按 H 看操作說明。' : '歡迎，' + hero.name + '。走到傳送點（藍色石台）進入地城。按 H 看操作說明。', '#f0e0a0');
     renderAll();
   }
   function fixHero(h) {
@@ -422,7 +423,7 @@
     });
     G.stockLvl = h.lvl;
   }
-  function potPrice() { return 20 + G.hero.lvl * 4; }
+  function potPrice() { return Math.round((20 + G.hero.lvl * 4) * (G.potMul || 1)); }
 
   // ======================= 輸入 =======================
   var mouse = { x: 0, y: 0, down: false, right: false };
@@ -938,7 +939,7 @@
   }
 
   function shopPanel(h) {
-    var html = '<h2>商人 老陳　<small>金幣 ' + h.gold + '</small></h2>';
+    var html = '<h2>' + (G.shopTitle || '商人 老陳') + '　<small>金幣 ' + h.gold + '</small></h2>' + (G.shopNote ? '<p class="hint">' + G.shopNote + '</p>' : '');
     html += '<div class="sellrow"><button data-buypot="hp">生命藥水 ' + potPrice() + ' 金</button><button data-buypot="mp">法力藥水 ' + potPrice() + ' 金</button>' +
             '<button data-buypot="hp5">生命藥水 ×5</button><button data-buypot="mp5">法力藥水 ×5</button></div>';
     html += '<p class="hint">點商品＝買（價格是價值的 3 倍）。賣東西：打開背包（I）右鍵點物品。</p><div class="bag">';

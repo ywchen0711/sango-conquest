@@ -307,6 +307,7 @@
     var L = G.L, me = G.me, h = G.hero, c = A.cfg();
     if (G.dead || me.dead) { A.state = '倒下了'; return; }
     if (G.autoHold > 0) { G.autoHold -= dt; A.state = '手動操作中'; return; }
+    if (S.Conq && !L.city && !L.town) { A.state = '回到天下爭霸的城池'; A.floorT = 0; S.Conq.resume(h); return; }   // 天下爭霸：不在魔域的關卡練功
     if (c.points && (h.skillPts || h.statPts >= 1) && A.spendPoints()) G.refresh();
     if (c.points && S.Para && h.para && h.para.pts > 0) {                 // 巔峰點：照配裝評分 (有指定筆記就用筆記的模式)
       var pn = S.Advisor && S.Advisor.planNote(h);
@@ -423,7 +424,6 @@
       }
       A.state = '重刷本區'; A.floorT = 0; S.Relief.go(L.region, null, 'wp', true); return;
     }
-    if (S.Conq && !L.city && !L.town) { A.state = '回到天下爭霸的城池'; A.floorT = 0; S.Conq.resume(h); return; }
     if (L.maze) {                                      // 死亡迷宮：找階梯往下；首領層先打首領
       var mex = L.objs.filter(function (o) { return o.kind === 'exit' && o.maze; })[0];
       var mtp = L.objs.filter(function (o) { return o.kind === 'portal' && o.town; })[0];

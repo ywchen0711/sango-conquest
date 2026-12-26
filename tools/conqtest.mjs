@@ -18,6 +18,7 @@ const ev = (f, ...a) => page.evaluate(f, ...a);
 await page.goto('http://local.test/index.html'); await wait(800);
 for (let i = 0; i < 12; i++) await ev(i => Sango.storeDel && Sango.storeDel('sgcq-slot-' + i), i);
 await ev(() => { const S = Sango; const h = S.newHero('guardian', ''); S.startGame ? S.startGame(11, h) : null; });
+await wait(500); await ev(() => { const G = Sango.G; G.enter(G.town, G.town.start.x, G.town.start.y); });
 await wait(1200);
 const st = await ev(() => { const S = Sango, h = S.G.hero; return { name: h.name, fac: h.conq && h.conq.fac, mine: S.Conq.mine(h), cls: S.CLASSES.guardian.general }; });
 ok(st.fac === 'guardian' && st.mine.includes('xuchang'), 'guardian -> 曹操 from 許昌 ' + JSON.stringify(st));

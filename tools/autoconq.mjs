@@ -17,6 +17,7 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 const ev = (f, ...a) => page.evaluate(f, ...a);
 await page.goto('http://local.test/index.html'); await wait(800);
 await ev(() => { const S = Sango; const h = S.newHero('qinshi', ''); h.lvl = 10; S.startGame(11, h); Sango.G.onHeroDeath = () => {}; });
+await wait(500); await ev(() => { const G = Sango.G; G.enter(G.town, G.town.start.x, G.town.start.y); });
 await wait(800);
 ok(await ev(() => !!Sango.G.L.town), 'starts in camp');
 await ev(() => Sango.Auto.toggle()); await wait(6000);
