@@ -345,7 +345,7 @@
       var mineFront = front.filter(function (n) { return q.own[n] === q.fac; });
       var tgt = big && mineFront.length && Math.random() < 0.6 ? mineFront[Math.floor(Math.random() * mineFront.length)] : front[Math.floor(Math.random() * front.length)], def = q.own[tgt];
       if (def === q.fac) {                                    // 打我軍：主城與玩家所在的城不會丟
-        if (tgt === C.FACTIONS[q.fac].cap || (G.L && G.L.city === tgt) || Math.random() > lose) { G.msg(C.facName(f) + ' 進攻 ' + C.cityName(tgt) + '，被我軍擊退', '#a0c8a0'); return; }
+        if (tgt === C.FACTIONS[q.fac].cap || (G.L && G.L.city === tgt) || Math.random() > lose * (C.defMul ? C.defMul(tgt) : 1)) { G.msg(C.facName(f) + ' 進攻 ' + C.cityName(tgt) + '，被' + (C.defBy ? C.defBy(tgt) : '我軍') + '擊退', '#a0c8a0'); return; }
       }
       var p = def === 'neutral' ? 0.55 : 0.4 + 0.06 * (size(f) - size(def));
       if (Math.random() < Math.max(0.15, Math.min(0.8, p))) {

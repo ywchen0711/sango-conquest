@@ -24,7 +24,7 @@ for (const c of ['xuchang', 'wan', 'luoyang', 'xiangyang', 'chengdu', 'jianning'
   const r = await ev(() => { const S = Sango, G = S.G; G.me.hp = G.me.maxHp = 1e9;
     // 把整張地圖的怪都生出來
     (G.L.spawns || []).forEach(s => { if (!s.done && S.spawnPack) { try { S.spawnPack(G.L, s); } catch (e) {} } });
-    return G.L.ents.filter(e => e.kind === 'mon').map(e => e.type); });
+    return G.L.ents.filter(e => e.kind === 'mon' && !e.fort).map(e => e.type); });
   r.forEach(t => { seen[t] = (seen[t] || 0) + 1; });
   const spawnTypes = await ev(() => Sango.G.L.spawns.map(s => s.type));
   spawnTypes.concat(r).forEach(t => { if (!(t.startsWith('s_') || t.startsWith('g_') || ['bandit', 'banditBow', 'brigand', 'desertRaider', 'xbowman', 'ironRider', 'caveShaman', 'wolf', 'snowWolf', 'boar', 'bear', 'iceBear', 'snake', 'scorpion', 'warElephant'].includes(t))) bad.push(c + ':' + t); });

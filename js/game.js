@@ -1051,14 +1051,14 @@
     e.atkAnim = Math.max(0, (e.atkAnim || 0) - dt);
     if (e.has('stun')) return;
     var me = G.me;
-    if (dist(e, me) > 16) { e.x = me.x + rnd(-1, 1); e.y = me.y + rnd(-1, 1); if (L.solid(e.x, e.y)) { e.x = me.x; e.y = me.y; } }
+    if (!e.post && dist(e, me) > 16) { e.x = me.x + rnd(-1, 1); e.y = me.y + rnd(-1, 1); if (L.solid(e.x, e.y)) { e.x = me.x; e.y = me.y; } }
     var dmgMul = 1 + e.buffs.reduce(function (s, b) { return s + (b.stats && b.stats.dmgPct || 0); }, 0) / 100;
     var spd = e.speed * (1 + e.buffs.reduce(function (s, b) { return s + (b.stats && b.stats.frw || 0); }, 0) / 100);
     var foe = null, fd = 9;
     L.ents.forEach(function (o) {
-      if (o.kind !== 'mon' || o.dead || !o.awake && dist(o, me) > 7 && dist(o, e) > 5 || unreach(e, o)) return;   // 走在前面的召喚物會主動打前方的怪
+      if (o.kind !== 'mon' || o.dead || (e.post ? dist(o, e.post) > 7 : !o.awake && dist(o, me) > 7 && dist(o, e) > 5) || unreach(e, o)) return;   // 駐守武將只打崗位附近的敵人；走在前面的召喚物會主動打前方的怪
       var d = dist(o, e);
-      if (d < fd && dist(o, me) < 11) { fd = d; foe = o; }
+      if (d < fd && (e.post || dist(o, me) < 11)) { fd = d; foe = o; }
     });
     var pk = function () { var p = {}, d = e.dmg * dmgMul * rnd(0.85, 1.15); if (e.elem) p[e.elem] = d; else p.phys = d; if (e.poison) p.poison = d * 0.6; return p; };
     if (foe) {

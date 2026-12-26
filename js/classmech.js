@@ -355,7 +355,7 @@
   }
   CM.bringMinions = function (L, me, dx, dy) {
     L.ents.forEach(function (m, i) {
-      if (m.kind !== 'minion' || m.dead) return;
+      if (m.kind !== 'minion' || m.dead || m.post) return;   // 駐守的武將不跟著瞬移
       var x = m.x + dx, y = m.y + dy;
       if (L.solid(x, y) || Math.hypot(x - me.x, y - me.y) > 4) {          // 原本的位置過去會卡牆：改站到主角身邊
         x = me.x; y = me.y;

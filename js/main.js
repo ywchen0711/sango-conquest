@@ -329,7 +329,7 @@
   G.onHeroDeath = function () {
     var h = G.hero, lost = Math.floor(h.gold * 0.1);
     h.gold -= lost;
-    G.msg('你倒下了……失去 ' + lost + ' 金，回到營地。', '#ff6060');
+    G.msg('你倒下了……失去 ' + lost + ' 金，' + (S.Conq ? '撤回最近的我軍城池。' : '回到營地。'), '#ff6060');
     S.sound('lose');
     G.dead = 2;
     S.Auto.onDeath();
@@ -1345,7 +1345,7 @@
       if (G.dead <= 0) {
         G.dead = 0; G.me.dead = false; G.me.buffs = [];
         G.L.ents.forEach(function (e) { if (e.kind === 'minion') e.dead = true; });
-        enter(G.town, G.town.start.x, G.town.start.y);
+        if (S.Conq && S.Conq.respawn) S.Conq.respawn(); else enter(G.town, G.town.start.x, G.town.start.y);   // 天下爭霸：在最近的我軍城池重整
         G.refresh(); G.me.hp = G.me.maxHp; G.me.mp = G.me.maxMp;
       }
     }

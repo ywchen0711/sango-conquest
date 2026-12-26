@@ -32,8 +32,13 @@ await shot('c1-xuchang');
 const conn = await ev(() => {
   const S = Sango, C = S.Conq, bad = [];
   for (const id of Object.keys(C.CITIES)) {
-    const L = C.make(id, 0), d = L.dist(L.center.x, L.center.y);
-    for (const o of L.objs.filter(o => o.kind === 'road')) { const g = L.gates[o.to]; if (!g || d[g.y * L.w + g.x] < 0) bad.push(id + '->' + o.to); }
+    const L = C.make(id, 0), fg = L.fortGates || [];
+    // 城門關著：每個入口都要走得到某座城門前；打開城門後要走得到城中心
+    for (const o of L.objs.filter(o => o.kind === 'road')) { const g = L.gates[o.to]; if (!g) { bad.push(id + '->' + o.to); continue; }
+      const dg = L.dist(g.x, g.y); if (fg.length && !fg.some(f => dg[Math.floor(f.y) * L.w + Math.floor(f.x)] >= 0)) bad.push(id + '->' + o.to + ' (no gate)'); }
+    fg.forEach(f => f.tiles.forEach(ti => L.tiles[ti] = 0));
+    const d = L.dist(L.center.x, L.center.y);
+    for (const o of L.objs.filter(o => o.kind === 'road')) { const g = L.gates[o.to]; if (g && d[g.y * L.w + g.x] < 0) bad.push(id + '->' + o.to); }
     if (Object.keys(L.gates).length !== C.ADJ[id].length) bad.push(id + ' gate count');
   }
   return bad;

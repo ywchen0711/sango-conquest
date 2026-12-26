@@ -201,12 +201,13 @@
     e.general = name; e.tag = name; e.def *= 1 + O.data(name).t / 100;
     return e;
   };
+  O.spawnGen = function (name) { return spawnGen(name); };
   O.syncField = function (dt) {
     var L = G.L, me = G.me, h = G.hero; if (!L || !me || me.dead || G.dead) return;
     var q = O.ensure(h), now = G.time || 0;
     var alive = {};
     L.ents.forEach(function (e) {
-      if (!e.general) return;
+      if (!e.general || e.post) return;
       if (q.field.indexOf(e.general) < 0) { e.dead = true; e.deathT = 0.2; return; }   // 被換下場
       if (e.dead) return;
       if (alive[e.general]) { e.dead = true; e.gone = 1; return; }
@@ -222,6 +223,7 @@
   };
   // 陣型位置（game.js 的 minionSlot 會先問這裡）
   O.slot = function (L, e, me, H) {
+    if (e.post) return e.post;                       // 駐守的武將站在自己的崗位
     var q = O.ensure(G.hero), i = q.field.indexOf(e.general); if (i < 0) return null;
     var F = FORMS[q.form] || FORMS.yulin, s = F.slots[i % 4], dx = H.dx, dy = H.dy;
     var tries = [1, 0.6, 0.35];
@@ -465,10 +467,11 @@
       return '<button class="oform' + (q.form === k ? ' on' : '') + '" data-form="' + k + '"' + (ok ? '' : ' disabled') + ' title="' + F.desc + '"><b>' + F.name + '</b><small>' + (ok ? eff : '需要軍師智力 ' + F.need) + '</small></button>';
     }).join('');
     var rows = q.have.map(function (n) {
-      var d = O.data(n), on = q.field.indexOf(n) >= 0, st = q.strat === n;
-      return '<tr><td><b>' + n + '</b></td><td>' + TYPE[d.type].name + '</td><td>' + d.w + '</td><td>' + d.t + '</td><td>' + d.z + '</td><td>' + TACTICS[d.tac].name + '</td><td>' + (st ? '軍師' : on ? '上場' : '待命') + '</td><td>' +
+      var d = O.data(n), on = q.field.indexOf(n) >= 0, st = q.strat === n, post = (q.post || {})[n], here = G.L && G.L.city && C.ensure(G.hero).own[G.L.city] === C.ensure(G.hero).fac ? G.L.city : null;
+      return '<tr><td><b>' + n + '</b></td><td>' + TYPE[d.type].name + '</td><td>' + d.w + '</td><td>' + d.t + '</td><td>' + d.z + '</td><td>' + TACTICS[d.tac].name + '</td><td>' + (st ? '軍師' : on ? '上場' : post ? '駐守' + C.cityName(post) : '待命') + '</td><td>' +
         (on ? '<button data-bench="' + n + '">下場</button>' : '<button data-field="' + n + '"' + (q.field.length >= 4 ? ' disabled' : '') + '>上場</button>') +
-        (st ? '<button data-unstrat="1">卸任</button>' : '<button data-strat="' + n + '">任軍師</button>') + '</td></tr>';
+        (st ? '<button data-unstrat="1">卸任</button>' : '<button data-strat="' + n + '">任軍師</button>') +
+        (post ? '<button data-unpost="' + n + '">召回</button>' : here ? '<button data-post="' + n + '" title="留在' + C.cityName(here) + '守城">駐守此城</button>' : '') + '</td></tr>';
     }).join('');
     return '<div class="offbox"><h3>武將・陣型<button class="x" data-ox="1">✕</button></h3>' + party +
       '<h4>陣型 <small>（軍師智力 ' + z + '）</small></h4><div class="oforms">' + forms + '</div>' +
@@ -485,6 +488,10 @@
       if (t.dataset.ox) { el.remove(); return; }
       var ds = t.dataset;
       if (ds.form && O.canForm(ds.form)) q.form = ds.form;
+      q.post = q.post || {};
+      ['field', 'strat', 'unpost'].forEach(function (k) { if (ds[k]) delete q.post[ds[k]]; });
+      if (ds.post && G.L && G.L.city) { q.post[ds.post] = G.L.city; q.field = q.field.filter(function (n) { return n !== ds.post; }); if (q.strat === ds.post) q.strat = null; if (S.Garrison) S.Garrison.guards(G.L, true); }
+      if (ds.unpost && S.Garrison) S.Garrison.guards(G.L, true);
       if (ds.field && q.field.length < 4 && q.field.indexOf(ds.field) < 0) { if (q.strat === ds.field) q.strat = null; q.field.push(ds.field); revive[ds.field] = 0; }
       if (ds.bench) q.field = q.field.filter(function (n) { return n !== ds.bench; });
       if (ds.strat) { q.field = q.field.filter(function (n) { return n !== ds.strat; }); q.strat = ds.strat; }

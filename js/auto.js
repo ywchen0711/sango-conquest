@@ -418,6 +418,8 @@
       if (rft) { A.state = '探索'; if (!go(rft.x, rft.y)) L.seen[Math.floor(rft.y) * L.w + Math.floor(rft.x)] = 1; return; }
       if (L.city && S.Conq) {                        // 天下爭霸：先打守將攻城，攻下後往相鄰的敵城推進
         var cq = S.Conq.ensure(h);
+        var fgate = S.Fort && cq.own[L.city] !== cq.fac ? S.Fort.blocking(L, me) : null;
+        if (fgate) { A.state = '攻破' + fgate.tag; fight(L, me, h, fgate); return; }   // 城門未破：先攻門
         if (cq.own[L.city] !== cq.fac && L.sideBossAt) { A.state = '攻打守將'; go(L.sideBossAt.x + 0.5, L.sideBossAt.y + 1.5); return; }
         var croad = L.objs.filter(function (o) { return o.kind === 'road' && o.city && cq.own[o.to] !== cq.fac; })[0];
         if (croad && h.lvl + S.DIFFS[h.diff || 0].mlvl < S.Conq.lvl(h, croad.to) - 2) croad = null;   // 等級不夠就留下來練功
