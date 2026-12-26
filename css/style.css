@@ -312,3 +312,11 @@ p.trait { color: #d8b870; margin: 4px 0; }
 #talkbox i { float: right; font-style: normal; font-size: 11px; color: #8a9a7a; border: 1px solid #5a6a4a; padding: 0 4px; margin-left: 8px; }
 .otalk { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .otalk span { color: #b0a488; font-size: 13px; }
+/* 守城戰 */
+#siegebar { position: fixed; top: 74px; left: 50%; transform: translateX(-50%); z-index: 30; background: rgba(30,20,14,.88); border: 1px solid #7a5a3a; color: #f0d8b0; padding: 5px 14px; font-size: 14px; border-radius: 4px; text-align: center; display: none; pointer-events: none; }
+#siegebar .occ { position: relative; height: 12px; margin-top: 4px; background: #2a1c14; border: 1px solid #5a4030; }
+#siegebar .occ i { position: absolute; left: 0; top: 0; bottom: 0; background: #9a4a30; }
+#siegebar .occ span { position: relative; font-size: 11px; line-height: 12px; color: #e8d0b0; }
+#siegebanner { position: fixed; top: 32%; left: 50%; transform: translateX(-50%); z-index: 40; background: rgba(40,18,12,.9); border: 2px solid #8a5a3a; color: #f0d0a0; padding: 14px 40px; text-align: center; display: none; pointer-events: none; }
+#siegebanner b { display: block; font-size: 30px; letter-spacing: 4px; color: #e8b080; }
+#siegebanner small { display: block; font-size: 15px; margin-top: 4px; }

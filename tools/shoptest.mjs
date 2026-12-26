@@ -37,9 +37,8 @@ ok(await ev(() => !Sango.G.L.objs.some(o => o.cityShop)), 'enemy city has no sho
 // 攻下後開店
 await ev(() => { const S = Sango, G = S.G; G.onHeroDeath = () => {}; S.Conq.capture('xinye'); });
 ok(await ev(() => Sango.G.L.objs.some(o => o.cityShop && o.name.includes('新野'))), 'shop opens after capture');
-// 營地商人恢復原本的貨
-await ev(() => { const G = Sango.G; const o = G.town.objs.find(o => o.npc === 'shop'); G.interact(o); });
-ok(await ev(() => !Sango.G.shopTitle && Sango.G.potMul === 1), 'camp shop is the normal one');
+// 沒有營地：攻下的城也有鐵匠、賭坊、倉庫、共用寶箱
+ok(await ev(() => ['smith', 'gamble', 'stash', 'shared'].every(n => Sango.G.L.objs.some(o => o.npc === n))), 'captured city gets all camp services');
 // 存檔 → 重新整理 → 讀檔：回到新野
 await ev(() => { document.querySelectorAll('#offpanel,.panel').forEach(e => e.remove && 0); Sango.G.save(); });
 await wait(500);

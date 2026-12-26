@@ -126,7 +126,7 @@
     // 換完一輪後候選會變 (套裝湊齊、抗性補滿)，再算到沒有進步為止
     var n = 0, names = [], b = null, f = null, gain = 1;
     for (var round = 0; round < 3; round++) {
-      var plan = Adv.bestGear(h, mode, { noStash: !G.L.town, keepKind: true });
+      var plan = Adv.bestGear(h, mode, { noStash: !S.market(), keepKind: true });
       if (!plan.changes.length || plan.gain < 0.01) break;
       var m = Adv.applyGear(plan); if (!m) break;
       n += m; gain *= 1 + plan.gain; b = b || plan.before; f = plan.after;
@@ -154,7 +154,7 @@
     while (h.pots.mp < c.potMp && h.gold >= price) { h.gold -= price; h.pots.mp++; bought++; }
     // 背包太滿：好東西放倉庫
     while (h.inv.length > G.api.INV_MAX - 8 && G.api.putItem(h.stash, h.inv[0], G.api.STASH_MAX)) h.inv.shift();
-    G.msg('營地：賣掉 ' + n + ' 件得 ' + gain + ' 金，買了 ' + bought + ' 瓶藥水', '#f8d838');
+    G.msg((S.Conq ? '城中整補：' : '營地：') + '賣掉 ' + n + ' 件得 ' + gain + ' 金，買了 ' + bought + ' 瓶藥水', '#f8d838');
     if (n || bought) S.sound('coin');
     G.save();
   };
@@ -236,6 +236,13 @@
 
   function goTown(reason) {
     var L = G.L;
+    if (S.Conq) {                                   // 天下爭霸：沒有營地，回最近的我軍城池整補，再回原本的城
+      if (S.Siege && S.Siege.active()) return;
+      var cq = G.hero.conq; A.backTo = S.market() ? null : cq.last;
+      A.trip = { back: true, wait: 1.2, conq: 1 }; A.state = reason;
+      if (!S.market()) G.goHome();
+      return;
+    }
     G.api.townPortal();
     var p = L.objs.filter(function (o) { return o.kind === 'portal' && o.town; })[0];
     if (!p) return;
@@ -317,17 +324,17 @@
     if (c.equip && A.equipT <= 0) { A.equipT = 2; if (A.equipBetter()) G.refresh(); }
 
     // ---- 在營地 ----
-    if (L.town) {
+    if (L.town || (S.Conq && A.trip && A.trip.conq && S.market())) {
       A.trip = A.trip || { back: false, wait: 1.2 };
       A.trip.wait -= dt;
-      A.state = '在營地整補';
+      A.state = S.Conq ? '在城中整補' : '在營地整補';
       if (A.trip.wait > 0) return;
       if (!A.trip.done) { A.trip.done = true; A.townService(); A.trip.wait = 0.8; return; }
       if (h.inv.length >= G.api.INV_MAX - 2 && h.stash.length >= G.api.STASH_MAX) { A.toggle(false); G.msg('背包和倉庫都滿了，自動練功停止', '#ff8080'); return; }
       var portal = L.objs.filter(function (o) { return o.kind === 'portal'; })[0];
       A.trip = null;
       if (portal && G.portal) G.interact(portal);
-      else if (S.Conq) S.Conq.resume(h);              // 天下爭霸：回到上次的城池，不去魔域的關卡
+      else if (S.Conq) { var bk = A.backTo; A.backTo = null; if (bk && bk !== L.city) { h.conq.last = bk; S.Conq.resume(h); } }              // 天下爭霸：回到上次的城池，不去魔域的關卡
       else if (A.lastMaze && S.Maze) S.Maze.go(A.lastMaze);
       else if (A.lastRegion != null && S.Relief) S.Relief.go(A.lastRegion, null, 'wp');
       else G.goFloor(Math.max(1, Math.min(c.maxFloor, A.lastFloor || h.wp[h.diff] || 1)));
@@ -407,6 +414,11 @@
       return;
     }
     if (L.relief) {                                    // 天下行：探索完就往東走到下一區
+      if (S.Siege && S.Siege.active()) {             // 守城戰：殺進城的敵軍，沒有就守在城心
+        var sf = S.Siege.target(me);
+        if (sf) { A.state = '守城戰'; fight(L, me, h, sf); return; }
+        A.state = '守城戰：守住城心'; if (dist(me, L.center) > 2) go(L.center.x, L.center.y); return;
+      }
       if (L.city && S.Conq && S.Conq.gap(L) > 3) {
         var cq0 = S.Conq.ensure(h);                  // 等級差太大：退回自己的城練功
         var home = L.objs.filter(function (o) { return o.kind === 'road' && o.city && cq0.own[o.to] === cq0.fac; })[0];

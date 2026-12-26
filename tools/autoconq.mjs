@@ -17,11 +17,16 @@ const shot = async n => { if (shots) await page.screenshot({ path: path.join(sho
 const ev = (f, ...a) => page.evaluate(f, ...a);
 await page.goto('http://local.test/index.html'); await wait(800);
 await ev(() => { const S = Sango; const h = S.newHero('qinshi', ''); h.lvl = 10; S.startGame(11, h); Sango.G.onHeroDeath = () => {}; });
-await wait(500); await ev(() => { const G = Sango.G; G.enter(G.town, G.town.start.x, G.town.start.y); });
 await wait(800);
-ok(await ev(() => !!Sango.G.L.town), 'starts in camp');
-await ev(() => Sango.Auto.toggle()); await wait(6000);
-ok(await ev(() => Sango.G.L.city), 'auto from camp goes to city: ' + await ev(() => Sango.G.L.city + ' / ' + Sango.Auto.state));
+ok(await ev(() => Sango.G.town === null && Sango.market()), 'no camp: starts in own city ' + await ev(() => Sango.G.L.city));
+// 背包滿：回最近的我軍城池賣東西，再回到原本的城
+await ev(() => { const S = Sango, G = S.G; S.Conq.go('kuaiji'); S.Conq.go('chaisang', 'kuaiji'); G.me.maxHp = G.me.hp = 1e8; const h = G.hero; while (h.inv.length < G.api.INV_MAX) h.inv.push(S.makeItem(5, 'normal', { cls: h.cls })); window._n = h.inv.length; });
+await ev(() => Sango.Auto.toggle(true));
+await wait(1500); await ev(() => { const S = Sango, G = S.G, h = G.hero; while (h.inv.length < G.api.INV_MAX) h.inv.push(S.makeItem(5, 'normal', { cls: h.cls })); window._n = h.inv.length; });
+let trip = [];
+for (let k = 0; k < 14; k++) { await wait(700); trip.push(await ev(() => Sango.G.L.city)); }
+await ev(() => Sango.Auto.toggle(false));
+ok(trip.some(c => c && c !== 'chaisang') && trip[trip.length - 1] === 'chaisang' && await ev(() => Sango.G.hero.inv.length < window._n - 5), 'bag full -> sell in own city -> back ' + [...new Set(trip)].join('>'));
 // 上次在相鄰的敵城 → 回營地後再出發，從我軍那側城門回到那座敵城
 await ev(() => { const S = Sango; S.Auto.toggle(false); S.Conq.go('kuaiji'); S.Conq.go('chaisang', 'kuaiji'); });
 await wait(300);

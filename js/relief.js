@@ -1275,7 +1275,7 @@
     if (list.indexOf(ri) < 0) { list.push(ri); G.msg('啟動傳送點：' + WORLD[ri].name, '#a0c8ff'); S.sound('shrine', G.me); G.save(); }
   }
   R.travel = function (o) {
-    if (o.to === 'town') { G.enter(G.town, 31, 13); G.roadArm = false; G.msg('回到營地', '#f0e0a0'); return; }
+    if (o.to === 'town') { G.goHome(); G.roadArm = false; return; }
     R.go(o.to, null, o.side);
   };
   // 每一幀：靠近路口就走過去；靠近傳送點就啟動

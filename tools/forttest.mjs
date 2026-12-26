@@ -45,7 +45,9 @@ await shot('xiangyang');
 // 攻下：城門開、器械撤
 await ev(() => Sango.Conq.go('wan', 'xuchang', true)); await wait(400);
 await ev(() => Sango.Conq.capture('wan')); await wait(300);
-ok(await ev(() => Sango.G.L.ents.filter(e => e.fort && !e.dead).length === 0), 'capture removes gates and engines');
+await wait(500);
+const cp = await ev(() => { const L = Sango.G.L; return { hostile: L.ents.filter(e => e.fort && !e.dead && e.side !== 0).length, ally: L.ents.filter(e => e.fort === 'tower' && !e.dead && e.mine).length, open: L.fortGates.every(g => g.tiles.every(t => L.tiles[t] === 0)) }; });
+ok(cp.hostile === 0 && cp.ally >= 8 && cp.open, 'capture: gates open, our towers replace theirs ' + JSON.stringify(cp));
 // 駐守
 await ev(() => { const S = Sango, q = S.Off.ensure(S.G.hero); q.post = q.post || {}; q.post[q.field[0] || q.have[0]] = 'wan'; S.Garrison.guards(S.G.L, true); });
 await wait(300);

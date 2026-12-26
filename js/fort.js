@@ -116,28 +116,29 @@
         Z[j] = Math.max(0, cz - 1); MT[j] = M.water; L.tiles[j] = 2;
       }
     }
-    // 城門：敵城封住四面門口（門口的牆線格子變成門板，擋路）
+    // 城門：四面門口都有門。敵城的門關著（擋路，要打破）；我軍的門平時開著，守城戰時才關上
     L.fortGates = []; L.fortTowers = [];
-    if (enemy) {
+    var def = sp.def.indexOf('arrow') < 0 ? ['arrow'].concat(sp.def) : sp.def;   // 每座城都有箭樓
+    {
       [['n', 0, -1], ['s', 0, 1], ['w', -1, 0], ['e', 1, 0]].forEach(function (g) {
         var tiles = [];
         for (var ring = 0; ring < sp.thick; ring++) for (var k = -1; k <= 1; k++) {
           var r = HW - ring, tx = g[1] ? cx + g[1] * r : cx + k, ty = g[2] ? cy + g[2] * r : cy + k, ti = I(tx, ty);
-          L.tiles[ti] = 2; MT[ti] = M.board; Z[ti] = cz; tiles.push(ti);
+          L.tiles[ti] = enemy ? 2 : 0; MT[ti] = M.board; Z[ti] = cz; tiles.push(ti);
         }
         var gx = g[1] ? cx + g[1] * (HW + 1) : cx, gy = g[2] ? cy + g[2] * (HW + 1) : cy;
-        L.fortGates.push({ side: g[0], tiles: tiles, x: gx + 0.5, y: gy + 0.5 + (g[0] === 'n' ? 0.3 : 0) });
+        L.fortGates.push({ side: g[0], mine: !enemy, tiles: tiles, x: gx + 0.5, y: gy + 0.5 + (g[0] === 'n' ? 0.3 : 0) });
       });
       // 器械：四角 + 門旁（城越大越多）
       var spots = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(function (c) { return [cx + c[0] * (HW + 1), cy + c[1] * (HW + 1)]; });
-      if (sp.def.length >= 2) spots = spots.concat([[cx - 3, cy - HW - 1], [cx + 3, cy + HW + 1], [cx - HW - 1, cy + 3], [cx + HW + 1, cy - 3]]);
-      if (sp.def.length >= 3) spots = spots.concat([[cx + 3, cy - HW - 1], [cx - 3, cy + HW + 1], [cx - HW - 1, cy - 3], [cx + HW + 1, cy + 3]]);
+      spots = spots.concat([[cx - 3, cy - HW - 1], [cx + 3, cy + HW + 1], [cx - HW - 1, cy + 3], [cx + HW + 1, cy - 3]]);   // 門旁箭樓：每座城都有
+      if (def.length >= 3) spots = spots.concat([[cx + 3, cy - HW - 1], [cx - 3, cy + HW + 1], [cx - HW - 1, cy - 3], [cx + HW + 1, cy + 3]]);
       spots.forEach(function (p, n) {
         var ti = I(p[0], p[1]); if (L.tiles[ti] !== 0) { L.tiles[ti] = 0; Z[ti] = cz; MT[ti] = M.slab; killProps(ti); }
-        L.fortTowers.push({ x: p[0] + 0.5, y: p[1] + 0.5, type: sp.def[n % sp.def.length] });
+        L.fortTowers.push({ x: p[0] + 0.5, y: p[1] + 0.5, type: n >= 4 && n < 8 ? (def.indexOf('poison') >= 0 && n % 2 ? 'poison' : 'arrow') : def[n % def.length] });
       });
     }
-    L.fortSpec = sp; L.fortCz = cz;
+    L.fortSpec = sp; L.fortCz = cz; L.fortDef = def;
     L.reach = L.dist(L.center.x, L.center.y);
     return L;
   };
@@ -149,6 +150,7 @@
     var sp = L.fortSpec, Wl = WALL[sp.wall], Gt = GATE[sp.gate], lv = L.mlvl, D = DF(L);
     var pal = Object.assign({}, BASE_PAL, { a: Wl.a, b: Wl.b });
     L.fortGates.forEach(function (g) {
+      if (g.mine) return;
       var e = S.spawnMonster(L, 'fort_gate', g.x, g.y, { mlvl: lv, def: Object.assign({}, S.MONSTERS.fort_gate, { name: Gt.name, pal: pal }) });
       var hp = S.monHp(lv) * D.hp * (16 + sp.h) * Gt.hp;
       e.maxHp = e.hp = hp; e.dmg = 0; e.def *= 2; e.fort = 'gate'; e.fgate = g; e.facing = 1; e.home = { x: g.x, y: g.y };
@@ -156,18 +158,28 @@
       e.tag = ({ n: '北', s: '南', w: '西', e: '東' })[g.side] + '門'; e.name = e.tag + '・' + Gt.name;
       g.ent = e;
     });
+    Fo.towers(L);
+  };
+  Fo.gateHp = function (L) { var sp = L.fortSpec, D = DF(L); return S.monDmg(L.mlvl) * D.dmg * (60 + sp.h * 6) * GATE[sp.gate].hp; };
+  // 器械；我軍城池的器械是友軍（不會被打，專射來犯的敵人）
+  Fo.towers = function (L) {
+    var sp = L.fortSpec, Wl = WALL[sp.wall], lv = L.mlvl, D = DF(L), q = C.ensure(G.hero), mine = q.own[L.city] === q.fac;
+    var pal = Object.assign({}, BASE_PAL, { a: Wl.a, b: Wl.b });
     L.fortTowers.forEach(function (t) {
       var E = ENG[t.type], tp = Object.assign({}, pal, E.roof ? { R: E.roof } : {}, E.ball ? { y: E.ball } : {});
       var e = S.spawnMonster(L, 'fort_tower', t.x, t.y, { mlvl: lv, def: Object.assign({}, S.MONSTERS.fort_tower, { name: E.name, sprite: E.sprite, pal: tp }) });
       e.maxHp = e.hp = S.monHp(lv) * D.hp * 4; e.dmg = S.monDmg(lv) * D.dmg; e.fort = 'tower'; e.ftype = t.type; e.facing = 1;
       e.fcd = 1 + Math.random() * 2; e.home = { x: t.x, y: t.y }; e.tag = E.name; e.def *= 1.5;
       e.res = { fire: 20, cold: 40, light: 30, poison: 100, magic: 10, phys: 0 };
+      if (mine) { e.kind = 'ally'; e.side = 0; e.mine = 1; e.dmg *= 1.4; e.name = '我軍' + E.name; }
     });
   };
 
   // ---- 器械攻擊（預警圈 → 落下）----
   var pend = [];
   function sideZero(L) { return [G.me].concat(L.ents.filter(function (o) { return o.kind === 'minion' && !o.dead; })).filter(function (o) { return o && !o.dead && !(o === G.me && G.dead); }); }
+  function hostiles(L) { return L.ents.filter(function (o) { return o.kind === 'mon' && !o.dead && !o.fort && o.side !== 0; }); }
+  function victims(L, e) { return e.mine ? hostiles(L) : sideZero(L); }
   function fire(L, e, tgt) {
     var d = e.dmg, k = e.ftype, x = tgt.x, y = tgt.y;
     e.atkAnim = 0.3; e.atkKind = 'ranged';
@@ -175,7 +187,7 @@
       S.fx({ kind: 'line', x: e.x, y: e.y - 1.2, x2: x, y2: y, color: k === 'poison' ? '#6a8a3a' : k === 'bolt' ? '#8a8a90' : '#a08a64', dur: 0.18 });
       var pk = k === 'poison' ? { phys: d * 0.35, poison: d * 0.5 } : k === 'bolt' ? { phys: d * 1.1 } : { phys: d * 0.5 };
       if (k === 'bolt') {      // 床弩：貫穿一直線
-        sideZero(L).forEach(function (o) {
+        victims(L, e).forEach(function (o) {
           var vx = x - e.x, vy = y - e.y, len = Math.hypot(vx, vy) || 1, t = ((o.x - e.x) * vx + (o.y - e.y) * vy) / len;
           if (t > 0 && t < len + 2 && Math.abs((o.x - e.x) * vy - (o.y - e.y) * vx) / len < 0.6) S.hit(e, o, pk, { ranged: 1 });
         });
@@ -185,7 +197,7 @@
     var r = k === 'rock' ? 2.2 : k === 'fire' ? 1.7 : 1.2, wait = k === 'rock' ? 1.3 : k === 'fire' ? 0.95 : 0.7;
     var col = k === 'rock' ? '#8a7a60' : k === 'fire' ? '#b8602c' : '#a89a50';
     S.fx({ kind: 'ring', x: x, y: y, r: r, color: col, dur: wait });
-    pend.push({ t: wait, x: x, y: y, r: r, src: e, pk: k === 'rock' ? { phys: d * 1.8 } : k === 'fire' ? { fire: d * 1.3 } : { light: d * 1.2 }, col: col });
+    pend.push({ t: wait, x: x, y: y, r: r, src: e, mine: e.mine, pk: k === 'rock' ? { phys: d * 1.8 } : k === 'fire' ? { fire: d * 1.3 } : { light: d * 1.2 }, col: col });
   }
   Fo.update = function (dt) {
     var L = G.L; if (!L || !L.fortSpawned) return;
@@ -193,12 +205,13 @@
       var p = pend[i]; p.t -= dt; if (p.t > 0) continue; pend.splice(i, 1);
       if (G.L !== L) continue;
       S.fx({ kind: 'ring', x: p.x, y: p.y, r: p.r, color: p.col, dur: 0.25, fill: 1 });
-      sideZero(L).forEach(function (o) { if (Math.hypot(o.x - p.x, o.y - p.y) < p.r) S.hit(p.src, o, p.pk, {}); });
+      (p.mine ? hostiles(L) : sideZero(L)).forEach(function (o) { if (Math.hypot(o.x - p.x, o.y - p.y) < p.r) S.hit(p.src, o, p.pk, {}); });
     }
     L.ents.forEach(function (e) {
       if (!e.fort) return;
       e.cd = 99; e.facing = 1;
       if (e.home && !e.dead) { e.x = e.home.x; e.y = e.home.y; }
+      if (e.fort === 'gate' && e.mine) return;
       if (e.fort === 'gate') {
         if (e.dead && !e.fgate.broken) {
           e.fgate.broken = 1;
@@ -211,7 +224,7 @@
       if (e.dead || G.dead) return;
       e.fcd -= dt; if (e.fcd > 0) return;
       var tgt = null, best = 11.5;
-      sideZero(L).forEach(function (o) { var dd = dist(e, o) - (o === G.me ? 1.5 : 0); if (dd < best) { best = dd; tgt = o; } });
+      victims(L, e).forEach(function (o) { var dd = dist(e, o) - (o === G.me ? 1.5 : 0); if (dd < best) { best = dd; tgt = o; } });
       if (!tgt) { e.fcd = 0.5; return; }
       e.fcd = ENG[e.ftype].cd * (0.85 + Math.random() * 0.3);
       fire(L, e, tgt);
@@ -219,7 +232,7 @@
   };
   // 主角在城牆外、城門還沒破：回傳最近的城門（自動練功用）
   Fo.blocking = function (L, me) {
-    if (!L.fortGates || !L.fortGates.length) return null;
+    if (!L.fortGates || !L.fortGates.some(function (g) { return !g.mine; })) return null;
     var cx = Math.floor(L.w / 2), cy = Math.floor(L.h / 2);
     var inside = Math.abs(me.x - cx - 0.5) < 8 && Math.abs(me.y - cy - 0.5) < 8;
     if (inside || L.fortGates.some(function (g) { return g.broken; })) return null;
@@ -228,9 +241,36 @@
   };
   // 攻下城池：城門全開、器械撤除
   Fo.open = function (L) {
-    (L.fortGates || []).forEach(function (g) { g.broken = 1; g.tiles.forEach(function (ti) { L.tiles[ti] = 0; L.mat[ti] = M.slab; }); });
+    (L.fortGates || []).forEach(function (g) { g.broken = 0; g.mine = true; g.ent = null; g.tiles.forEach(function (ti) { L.tiles[ti] = 0; L.mat[ti] = M.board; }); });
     L.ents.forEach(function (e) { if (e.fort && !e.dead) { e.dead = true; e.deathT = 0.3; e.xp = 0; e.noLoot = 1; } });
-    L.fortGates = []; pend = [];
+    pend = [];
+    L.reach = L.dist(L.center.x, L.center.y);
+    if (L.fortSpawned) Fo.towers(L);                 // 換上我軍的箭樓
+  };
+  // 守城戰：關上我軍的城門（門變成有耐久的友軍物件，敵軍要打破才進得來）
+  Fo.closeGates = function (L) {
+    var sp = L.fortSpec, Wl = WALL[sp.wall], Gt = GATE[sp.gate], hp = Fo.gateHp(L);
+    (L.fortGates || []).forEach(function (g) {
+      if (!g.mine) return;
+      g.broken = 0; g.tiles.forEach(function (ti) { L.tiles[ti] = 2; L.mat[ti] = M.board; });
+      var e = S.spawnMonster(L, 'fort_gate', g.x, g.y, { mlvl: L.mlvl, def: Object.assign({}, S.MONSTERS.fort_gate, { name: Gt.name, pal: Object.assign({}, BASE_PAL, { a: Wl.a, b: Wl.b }) }) });
+      e.kind = 'ally'; e.side = 0; e.mine = 1; e.fort = 'gate'; e.fgate = g; e.home = { x: g.x, y: g.y }; e.dmg = 0;
+      e.maxHp = e.hp = hp; e.tag = ({ n: '北', s: '南', w: '西', e: '東' })[g.side] + '門'; e.name = '我軍' + e.tag; g.ent = e;
+    });
+    L.reach = L.dist(L.center.x, L.center.y);
+  };
+  Fo.breakGate = function (L, g) {
+    if (g.broken) return; g.broken = 1;
+    g.tiles.forEach(function (ti) { L.tiles[ti] = 0; L.mat[ti] = M.slab; });
+    if (g.ent && !g.ent.dead) { g.ent.dead = true; g.ent.deathT = 0.3; }
+    L.reach = L.dist(L.center.x, L.center.y);
+  };
+  Fo.openGates = function (L) {
+    (L.fortGates || []).forEach(function (g) {
+      if (!g.mine) return; g.broken = 0;
+      g.tiles.forEach(function (ti) { L.tiles[ti] = 0; L.mat[ti] = M.board; });
+      if (g.ent && !g.ent.dead) { g.ent.dead = true; g.ent.deathT = 0.01; g.ent.gone = 1; } g.ent = null;
+    });
     L.reach = L.dist(L.center.x, L.center.y);
   };
 

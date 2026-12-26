@@ -185,11 +185,11 @@
     G.stashPage = 0; G.stashFilter = 'all';
     $('title').hidden = true; $('game').hidden = false;
     G.me = new S.Ent({ kind: 'hero', side: 0, x: 0, y: 0, hp: 1, maxHp: 1, mp: 1, maxMp: 1, scale: 1, lvl: hero.lvl });
-    G.town = S.makeTown();
+    G.town = S.Conq ? null : S.makeTown();          // 天下爭霸：沒有營地
     G.dungeon = null; G.portal = null;
     G.refresh();
     G.me.hp = G.me.maxHp; G.me.mp = G.me.maxMp;
-    enter(G.town, G.town.start.x, G.town.start.y);
+    if (!S.Conq) enter(G.town, G.town.start.x, G.town.start.y);
     Rd.resize(canvas);
     if (S.Conq) S.Conq.resume(hero);              // 天下爭霸：直接回到上次存檔的城
     G.save();
@@ -246,6 +246,10 @@
     updateTopbar();
   }
   G.enter = enter;
+  // 「回城」：天下爭霸沒有營地，回最近的我軍城池
+  G.goHome = function () { if (S.Conq && S.Conq.respawn) return S.Conq.respawn(true); enter(G.town, G.town.start.x, G.town.start.y); };
+  // 可以買賣、用倉庫的地方：我軍城池（以前的營地）
+  S.market = function () { var L = G.L, q = G.hero && G.hero.conq; if (!L) return false; if (L.town) return true; return !!(L.city && q && q.own[L.city] === q.fac); };
 
   // 這次遊戲產生過的地圖 (同一個地區來回走是同一張圖)；換到別的地區就丟掉舊的
   G.world = {};
@@ -367,7 +371,7 @@
     if (o.kind === 'sidedoor') { o.done = 1; goFloor(o.to, null, { at: 'start' }); return; }
     if (o.kind === 'up') { goFloor(o.to, null, { at: o.side ? 'side' + o.side : S.AREAS[o.to].kind === 'out' ? 'cave' : 'exit' }); return; }
     if (o.kind === 'portal') {
-      if (o.town) { G.portal = L.town ? null : { L: L, x: o.x, y: o.y }; if (!L.town) { G.portal = null; L.objs = L.objs.filter(function (p) { return p !== o; }); } enter(G.town, G.town.start.x, G.town.start.y); return; }
+      if (o.town) { G.portal = L.town ? null : { L: L, x: o.x, y: o.y }; if (!L.town) { G.portal = null; L.objs = L.objs.filter(function (p) { return p !== o; }); } G.goHome(); return; }
       var P = G.portal;
       if (P) { G.portal = null; G.dungeon = P.L; P.L.objs = P.L.objs.filter(function (p) { return p.kind !== 'portal' || !p.town || p.x !== P.x; }); enter(P.L, Math.floor(P.x), Math.floor(P.y)); }
       return;
@@ -526,6 +530,11 @@
   function townPortal() {
     var L = G.L;
     if (!L || L.town) return;
+    if (S.Conq) {                                  // 天下爭霸：直接回最近的我軍城池
+      if (S.Siege && S.Siege.active()) { G.msg('守城戰中，不能棄城回城！', '#ff8060'); return; }
+      if (S.market()) { G.msg('已經在我軍城池裡了', '#a0c8ff'); return; }
+      S.sound('summon', G.me); G.goHome(); return;
+    }
     if (L.objs.some(function (o) { return o.kind === 'portal' && o.town; })) { G.msg('這裡已經有一個傳送門', '#a0c8ff'); return; }
     var o = { kind: 'portal', town: true, x: G.me.x, y: G.me.y - 1 };
     if (L.solid(o.x, o.y)) o.y = G.me.y;
@@ -539,7 +548,7 @@
     if (o.kind === 'portal' && o.town && !G.L.town) {
       G.portal = { L: G.L, x: o.x, y: o.y };
       G.L.objs = G.L.objs.filter(function (p) { return p !== o; });
-      enter(G.town, G.town.start.x, G.town.start.y);
+      G.goHome();
       return;
     }
     _interact(o);
@@ -673,7 +682,7 @@
     if (mselOn()) {
       html += '<div class="viewbar msel"><span>已選 <b>' + n + '</b> 件' + (n ? '（值 ' + val + ' 金）' : '') + '</span>' +
               '<button data-msel="all:' + kind + '">全選（目前篩選）</button><button data-msel="none:' + kind + '">清除</button>';
-      if (G.L.town) html += '<button data-msel="sell:' + kind + '"' + (n ? '' : ' disabled') + '>賣出選取</button>';
+      if (S.market()) html += '<button data-msel="sell:' + kind + '"' + (n ? '' : ' disabled') + '>賣出選取</button>';
       if (openPanel === 'stash') html += kind === 'inv' ? '<button data-msel="put"' + (n ? '' : ' disabled') + '>存入倉庫</button>' : '<button data-msel="take"' + (n ? '' : ' disabled') + '>拿回背包</button>';
       html += '</div>';
     }
@@ -691,7 +700,7 @@
     if (op === 'all') { var L0 = listOf(kind), st = msel(kind); viewIdx(L0, kind).forEach(function (i) { st.add(L0[i]); }); return; }
     if (op === 'none') { msel(kind).clear(); return; }
     if (op === 'sell') {
-      if (!G.L.town) return;
+      if (!S.market()) return;
       var L1 = listOf(kind), s1 = msel(kind), gain = 0, nn = 0, keep = [];
       L1.forEach(function (it) { if (s1.has(it) && !it.pending) { gain += S.itemValue(it) * (it.n || 1); nn++; } else keep.push(it); });
       L1.length = 0; keep.forEach(function (it) { L1.push(it); });
@@ -726,7 +735,7 @@
   function runeSrc() {   // 背包 + (在營地) 個人倉庫 的符石
     var h = G.hero, out = [];
     h.inv.forEach(function (it, i) { if (it.rune != null) out.push({ list: h.inv, i: i, it: it, ref: 'inv:' + i }); });
-    if (G.L.town) h.stash.forEach(function (it, i) { if (it && it.rune != null) out.push({ list: h.stash, i: i, it: it, ref: 'own:' + i }); });
+    if (S.market()) h.stash.forEach(function (it, i) { if (it && it.rune != null) out.push({ list: h.stash, i: i, it: it, ref: 'own:' + i }); });
     return out;
   }
   function runeCount() { var c = {}; runeSrc().forEach(function (r) { c[r.it.rune] = (c[r.it.rune] || 0) + (r.it.n || 1); }); return c; }
@@ -734,7 +743,7 @@
     var h = G.hero, out = [];
     S.SLOT_KEYS.forEach(function (s) { if (canSock(h.equip[s])) out.push({ it: h.equip[s], where: '身上' }); });
     h.inv.forEach(function (it) { if (canSock(it)) out.push({ it: it, where: '背包' }); });
-    if (G.L.town) h.stash.forEach(function (it) { if (canSock(it)) out.push({ it: it, where: '倉庫' }); });
+    if (S.market()) h.stash.forEach(function (it) { if (canSock(it)) out.push({ it: it, where: '倉庫' }); });
     return out;
   }
   function rwFits(it) {
@@ -746,7 +755,7 @@
     if (sel && !canSock(sel)) sel = null;
     if (!sel && items.length) sel = items[0].it;
     G.rsItem = sel;
-    var html = '<h2>符文鑲嵌台　<small><button data-open="inv">← 回背包</button>' + (G.L.town ? '　（含個人倉庫裡的裝備和符石）' : '　（在營地時也會列出倉庫裡的）') + '</small></h2>' +
+    var html = '<h2>符文鑲嵌台　<small><button data-open="inv">← 回背包</button>' + (S.market() ? '　（含個人倉庫裡的裝備和符石）' : '　（在我軍城池時也會列出倉庫裡的）') + '</small></h2>' +
                '<p class="hint">左邊選一件有空孔的白色裝備，右邊點符石就鑲進去。中間列出這件裝備還能湊成的符文之語：符石都有的話，按「一鍵鑲完」照順序全部鑲好。鑲錯了可以找鐵匠敲掉。</p><div class="rsgrid"><div class="rscol"><h3>有空孔的裝備</h3><div class="bag rsbag">';
     if (!items.length) html += '<p>沒有可以鑲的裝備（要白色、有孔、孔沒滿）</p>';
     items.forEach(function (o, k) { html += itemCell(o.it, 'data-rsi="' + k + '"').replace('class="cell', 'class="cell' + (o.it === sel ? ' picked' : '')).replace('</div>', '<small class="where">' + o.where + '</small></div>'); });
@@ -814,7 +823,7 @@
       html += '<div class="eslot"><small>' + S.SLOTS[s] + '</small>' + (it ? itemCell(it, 'data-uneq="' + s + '"') : '<div class="cell empty"></div>') + '</div>';
     });
     html += '</div></div><div class="belt">生命藥水 ×' + h.pots.hp + '（Q）　法力藥水 ×' + h.pots.mp + '（E）</div>';
-    html += '<p class="hint">' + (mselOn() ? '多選中：點物品＝選取／取消，再用上面的按鈕一起處理。' : '點背包裡的物品＝裝備' + (G.L.town ? '；右鍵＝賣掉' : '；右鍵＝丟到地上') + '。滑過去看說明。') + '　<button data-open="runes">符文鑲嵌台</button></p>' + viewBar('inv', h.inv) + sellBox('inv', '（背包）') + '<div class="bag">';
+    html += '<p class="hint">' + (mselOn() ? '多選中：點物品＝選取／取消，再用上面的按鈕一起處理。' : '點背包裡的物品＝裝備' + (S.market() ? '；右鍵＝賣掉' : '；右鍵＝丟到地上') + '。滑過去看說明。') + '　<button data-open="runes">符文鑲嵌台</button></p>' + viewBar('inv', h.inv) + sellBox('inv', '（背包）') + '<div class="bag">';
     viewIdx(h.inv, 'inv').forEach(function (i) { html += pickCell(h.inv, i, 'inv', 'data-inv="' + i + '"'); });
     if (viewPlain('inv')) for (var k = h.inv.length; k < INV_MAX; k++) html += '<div class="cell empty"></div>';
     html += '</div>';
@@ -954,7 +963,7 @@
       (viewPlain(kind) ? '<span class="hint">用上面的種類 / 品質 / 職業篩選，就能整批賣掉同一種東西</span>' : '<button data-sellview="' + kind + '"' + (n ? '' : ' disabled') + '>賣掉目前篩選的全部（' + n + ' 件，' + val + ' 金）</button>') + '</div>';
   }
   function sellBox(kind, title) {
-    if (!G.L.town) return '';
+    if (!S.market()) return '';
     return '<div class="sellbox"><b>快速賣出' + title + '</b>' + sellRow(kind) + '<div class="sellrow"><span class="hint">藍、黃裝有特殊數值的不賣：</span><select data-aset="keep">' + S.KEEP_LEVELS.map(function (o) { return '<option value="' + o[0] + '"' + (S.Auto.cfg().keep === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' + '</div>';
   }
   function sellWhere(list, test) {
@@ -1009,7 +1018,7 @@
       var max = h.wp[di] || 0;
       if (!max) return;
       html += '<h3>' + d.name + '</h3><div class="wps">';
-      if (!G.L.town) html += '<button data-wp="town" data-diff="' + di + '">營地</button>';
+      if (!S.market() && !S.Conq) html += '<button data-wp="town" data-diff="' + di + '">營地</button>';
       html += '</div>';
       var on = (h.wps || [])[di] || [];
       S.THEMES.forEach(function (t, act) {
@@ -1052,12 +1061,12 @@
     return '<h2>操作說明　<small><a class="gal-link" href="gallery.html" target="_blank">🖼 美術圖鑑</a></small></h2><table class="stats">' + [
       ['左鍵', '移動 / 攻擊 / 撿東西 / 跟物件互動（按住可連續攻擊）'], ['Shift + 左鍵', '原地攻擊'],
       ['1–8', '在滑鼠位置施放快捷列的技能'], ['右鍵', '施放最近用過的快捷技能'], ['Q / E', '喝生命 / 法力藥水'],
-      ['C', '角色能力'], ['I', '背包與裝備'], ['K', '技能樹'], ['Tab / M', '地圖'], ['R', '打開回營地的傳送門'], ['A', '自動練功 開／關'], ['O', '自動練功設定'], ['滾輪', '縮放畫面'], ['Esc', '關閉視窗']
+      ['C', '角色能力'], ['I', '背包與裝備'], ['K', '技能樹'], ['Tab / M', '地圖'], ['R', '回到最近的我軍城池'], ['A', '自動練功 開／關'], ['O', '自動練功設定'], ['滾輪', '縮放畫面'], ['Esc', '關閉視窗']
     ].map(function (r) { return '<tr><td>' + r[0] + '</td><td>' + r[1] + '</td></tr>'; }).join('') + '</table>' +
     '<p>地城共 30 層，每 5 層換一個地區，第 5、10…30 層是首領。打倒第 30 層的魔王可以開啟艱難難度，打倒艱難的魔王再開啟煉獄難度：怪物等級 +30 / +60，血量 ×2.6 / ×5.5、傷害 ×2 / ×3.6，菁英更多、抗性懲罰 -40% / -80%，但掉寶品質與經驗也更高。</p>' +
-    '<p>共用寶箱：營地倉庫旁邊藍色的箱子，所有存檔（所有角色）共用，最多 200 件，可以把裝備轉給別的角色。</p>' +
+    '<p>沒有營地：我軍每座城裡都有特色商店、鐵匠、賭坊、倉庫和共用寶箱，背包滿了按 R 回最近的我軍城池。敵軍來攻打我軍城池時，畫面會跳過去打守城戰。</p>' +
+    '<p>共用寶箱：我軍城池倉庫旁邊藍色的箱子，所有存檔（所有角色）共用，最多 200 件，可以把裝備轉給別的角色。</p>' +
     '<p>煉獄魔能：煉獄魔物、還有煉獄難度的菁英與首領會帶著誇張的特殊能力（隕石雨、彈幕、黑洞、換位、分身、分裂、時光倒流、偷金幣、鏡盾、死亡標記…），滑鼠指著怪物可以看到。有開「AI 暗金」時，煉獄魔物王的能力組合與稱號由 AI 設計。</p>' +
-    '<p>天下行：從營地東門走出去就是大地圖，十八個地區往東一直相連（長城古道、沙海金字塔、石像之島、巨石荒原、天柱雪峰、焚天火山，之後是世界奇景：大峽谷、黃石公園、約書亞樹、圓明園、張家界、桂林山水、吳哥窟、富士山、馬丘比丘、羅馬競技場、維多利亞瀑布、泰姬瑪哈陵），地形有真正的高低差，要找坡道、石階才能爬上城牆、金字塔、山頂。每區西邊有傳送點。</p>' +
     '<p>暗金裝備依照掉落它的怪物產生，會有觸發特效、特殊規則、條件屬性，也可能有負面代價；按上方「AI 暗金」可以改由瀏覽器裡的 AI（WebLLM）設計。倉庫可以放 400 件。</p>' +
     '<p>符石與符文之語：白色裝備有時帶孔（名字後面寫幾孔）。在背包點一顆符石，再點有孔的裝備就會鑲進去；照正確順序把剛好孔數鑲滿，就會變成符文之語（共 160 種，配方可以在美術圖鑑的「符文」分頁查）。鐵匠可以花錢敲掉符石。</p>' +
     '<p>野外每一幕的第 1、2 區各藏著一個<b>支線洞口</b>（紫色標記）：巢穴滿滿都是同一種怪、寶庫寶箱特別多、聖所神龕特別多。走到最深處打倒「區域之主」，必掉一件暗金裝備。</p>' +
@@ -1104,12 +1113,12 @@
     else if (d.buypot) { var kind = d.buypot.slice(0, 2), cnt = d.buypot.length > 2 ? 5 : 1, pp = potPrice() * cnt; if (h.gold < pp) G.msg('金幣不夠', '#ff8080'); else { h.gold -= pp; h.pots[kind] += cnt; S.sound('coin'); } }
     else if (d.sellq) {
       var sq = d.sellq.split(':'), sk = sq.length > 1 ? sq[0] : 'inv', q = sq[sq.length - 1];
-      if (G.L.town) sellWhere(listOf(sk), function (it) { return q === 'sock' ? it.sockets && it.q === 'normal' && !(it.runes || []).length : it.q === q && it.rune == null && !it.elixir && !it.sockets && !S.keepSpecial(it, S.Auto.cfg().keep); });
+      if (S.market()) sellWhere(listOf(sk), function (it) { return q === 'sock' ? it.sockets && it.q === 'normal' && !(it.runes || []).length : it.q === q && it.rune == null && !it.elixir && !it.sockets && !S.keepSpecial(it, S.Auto.cfg().keep); });
     }
     else if (d.sellview) {
       var vk = d.sellview, vl = listOf(vk), pick = new Set(viewIdx(vl, vk).map(function (i) { return vl[i]; }));
       var rare = 0; pick.forEach(function (it) { if (it.rune != null || it.q === 'set' || it.q === 'unique' || it.q === 'runeword' || it.elixir) rare++; });
-      if (G.L.town && pick.size && confirm('賣掉目前篩選的 ' + pick.size + ' 件' + (rare ? '（其中 ' + rare + ' 件是符石 / 靈藥 / 套裝 / 暗金 / 符文之語）' : '') + '？')) sellWhere(vl, function (it) { return pick.has(it); });
+      if (S.market() && pick.size && confirm('賣掉目前篩選的 ' + pick.size + ' 件' + (rare ? '（其中 ' + rare + ' 件是符石 / 靈藥 / 套裝 / 暗金 / 符文之語）' : '') + '？')) sellWhere(vl, function (it) { return pick.has(it); });
     }
     else if (d.stash != null) { if (!putItem(SB(), h.inv[+d.stash], G.stashMode === 'shared' ? SHARED_MAX : STASH_MAX)) G.msg('倉庫已滿', '#ff8080'); else h.inv.splice(+d.stash, 1); }
     else if (d.unstash != null) { var got = SB()[+d.unstash]; if (!canPut(h.inv, got, INV_MAX)) G.msg('背包已滿', '#ff8080'); else { SB().splice(+d.unstash, 1); if (G.stashMode === 'shared') got.id = S.newId(); putItem(h.inv, got, INV_MAX); } }
@@ -1117,7 +1126,7 @@
     else if (d.unsock) unsock(d.unsock);
     else if (d.gamble) gamble(d.gamble);
     else if (d.wwp != null) { close(); S.Relief.go(+d.wwp, +d.diff, 'wp'); return; }
-    else if (d.wp) { close(); if (d.wp === 'town') enter(G.town, G.town.start.x, G.town.start.y); else goFloor(+d.wp, +d.diff); return; }
+    else if (d.wp) { close(); if (d.wp === 'town') G.goHome(); else goFloor(+d.wp, +d.diff); return; }
     hideTip();
     renderPanel();
     G.save();
@@ -1127,7 +1136,7 @@
     if (!t) return;
     ev.preventDefault();
     var h = G.hero, i = +t.dataset.inv, it = h.inv[i];
-    if (G.L.town) { var val = S.itemValue(it) * (it.n || 1); h.gold += val; h.inv.splice(i, 1); S.sound('coin'); G.msg('賣掉 ' + S.itemName(it) + ((it.n || 1) > 1 ? ' ×' + it.n : '') + '，得到 ' + val + ' 金', '#f8d838'); }
+    if (S.market()) { var val = S.itemValue(it) * (it.n || 1); h.gold += val; h.inv.splice(i, 1); S.sound('coin'); G.msg('賣掉 ' + S.itemName(it) + ((it.n || 1) > 1 ? ' ×' + it.n : '') + '，得到 ' + val + ' 金', '#f8d838'); }
     else { h.inv.splice(i, 1); S.dropItem(G.L, G.me.x, G.me.y, it); }
     hideTip(); renderPanel(); G.save();
   });
@@ -1345,7 +1354,7 @@
       if (G.dead <= 0) {
         G.dead = 0; G.me.dead = false; G.me.buffs = [];
         G.L.ents.forEach(function (e) { if (e.kind === 'minion') e.dead = true; });
-        if (S.Conq && S.Conq.respawn) S.Conq.respawn(); else enter(G.town, G.town.start.x, G.town.start.y);   // 天下爭霸：在最近的我軍城池重整
+        G.goHome();   // 天下爭霸：在最近的我軍城池重整
         G.refresh(); G.me.hp = G.me.maxHp; G.me.mp = G.me.maxMp;
       }
     }

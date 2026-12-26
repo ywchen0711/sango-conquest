@@ -200,7 +200,7 @@
     G.save();
   };
   M.use = function (o) {
-    if (o.maze === 'out') { G.enter(G.town, G.town.start.x, G.town.start.y); G.msg('離開死亡迷宮，回到營地', '#f0e0a0'); return; }
+    if (o.maze === 'out') { G.goHome(); G.msg('離開死亡迷宮', '#f0e0a0'); return; }
     if (o.maze === 'down') {
       var n = o.to - M.BASE, m = M.of(G.hero);
       m.best = Math.max(m.best, n - 1);

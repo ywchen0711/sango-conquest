@@ -18,21 +18,21 @@ const ev = (f, ...a) => page.evaluate(f, ...a);
 await page.goto('http://local.test/index.html'); await wait(800);
 for (let i = 0; i < 12; i++) await ev(i => Sango.storeDel && Sango.storeDel('sgcq-slot-' + i), i);
 await ev(() => { const S = Sango; const h = S.newHero('guardian', ''); S.startGame ? S.startGame(11, h) : null; });
-await wait(500); await ev(() => { const G = Sango.G; G.enter(G.town, G.town.start.x, G.town.start.y); });
 await wait(1200);
 const st = await ev(() => { const S = Sango, h = S.G.hero; return { name: h.name, fac: h.conq && h.conq.fac, mine: S.Conq.mine(h), cls: S.CLASSES.guardian.general }; });
 ok(st.fac === 'guardian' && st.mine.includes('xuchang'), 'guardian -> 曹操 from 許昌 ' + JSON.stringify(st));
-// 東門 → 自己的城
-await ev(() => { const S = Sango, G = S.G; const road = G.L.objs.find(o => o.kind === 'road' && o.town); S.Relief.travel(road); });
-await wait(600);
+// 沒有營地：一開始就在自己的主城
 const c1 = await ev(() => { const G = Sango.G; return { city: G.L.city, gates: Object.keys(G.L.gates), lvl: G.L.mlvl, boss: G.L.spawns.some(s => s.cityBoss) }; });
-ok(c1.city === 'xuchang' && !c1.boss, 'town gate -> own capital, no garrison boss ' + JSON.stringify(c1));
+ok(c1.city === 'xuchang' && !c1.boss, 'starts in own capital, no garrison boss ' + JSON.stringify(c1));
 await shot('c1-xuchang');
 // 每座城：所有城門都走得到城中心
 const conn = await ev(() => {
   const S = Sango, C = S.Conq, bad = [];
   for (const id of Object.keys(C.CITIES)) {
     const L = C.make(id, 0), fg = L.fortGates || [];
+    const tw = L.fortTowers || [], enemy = fg.some(f => !f.mine);
+    if (fg.length !== 4 || tw.length < 8 || !tw.some(t => t.type === 'arrow')) bad.push(id + ' fort ' + fg.length + '/' + tw.length);
+    if (enemy) { const dc0 = L.dist(L.center.x, L.center.y); if (Object.values(L.gates).some(g => dc0[g.y * L.w + g.x] >= 0)) bad.push(id + ' wall not closed'); }
     // 城門關著：每個入口都要走得到某座城門前；打開城門後要走得到城中心
     for (const o of L.objs.filter(o => o.kind === 'road')) { const g = L.gates[o.to]; if (!g) { bad.push(id + '->' + o.to); continue; }
       const dg = L.dist(g.x, g.y); if (fg.length && !fg.some(f => dg[Math.floor(f.y) * L.w + Math.floor(f.x)] >= 0)) bad.push(id + '->' + o.to + ' (no gate)'); }

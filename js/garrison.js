@@ -15,13 +15,13 @@
   function free(L, x, y) { var i = Math.floor(y) * L.w + Math.floor(x); return L.walk(i) && (!L.reach || L.reach[i] >= 0); }
 
   // ---- 重生：最近的我軍城池 ----
-  C.respawn = function () {
+  C.respawn = function (home) {
     var h = G.hero, q = C.ensure(h), start = (G.L && G.L.city) || q.last;
     if (start && C.ADJ[start]) {
       var seen = {}, qq = [start]; seen[start] = 1;
       while (qq.length) {
         var c = qq.shift();
-        if (q.own[c] === q.fac) { G.msg('在 ' + C.cityName(c) + ' 重整兵馬', '#e0c890'); return C.go(c, null, true); }
+        if (q.own[c] === q.fac) { G.msg(home ? '回到 ' + C.cityName(c) : '在 ' + C.cityName(c) + ' 重整兵馬', '#e0c890'); return C.go(c, null, true); }
         C.ADJ[c].forEach(function (n) { if (!seen[n]) { seen[n] = 1; qq.push(n); } });
       }
     }
