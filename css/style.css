@@ -320,3 +320,67 @@ p.trait { color: #d8b870; margin: 4px 0; }
 #siegebanner { position: fixed; top: 32%; left: 50%; transform: translateX(-50%); z-index: 40; background: rgba(40,18,12,.9); border: 2px solid #8a5a3a; color: #f0d0a0; padding: 14px 40px; text-align: center; display: none; pointer-events: none; }
 #siegebanner b { display: block; font-size: 30px; letter-spacing: 4px; color: #e8b080; }
 #siegebanner small { display: block; font-size: 15px; margin-top: 4px; }
+
+/* ───── 名將對決 ───── */
+.duel-entry { max-width: 1280px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+#btn-duel { font-size: 20px; padding: 8px 22px; color: var(--gold); background: #3a2a20; border: 3px solid #000; box-shadow: 3px 3px 0 #000; }
+#btn-duel:hover { background: #4a3626; }
+.duel-entry span { color: var(--muted); font-size: 14px; }
+#duel { position: fixed; inset: 0; background: #14110e; display: flex; align-items: center; justify-content: center; z-index: 50; }
+#duel-cv { width: min(100vw, calc(100vh * 16 / 9)); height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; display: block; }
+#duel-ui { position: absolute; inset: 0; pointer-events: none; display: flex; align-items: center; justify-content: center; }
+#duel-ui > * { pointer-events: auto; }
+.dpanel { background: rgba(24, 20, 16, .94); border: 3px solid #000; box-shadow: 0 0 0 2px #5a4a34 inset; padding: 14px 18px; max-width: min(1100px, 96vw); max-height: 94vh; overflow: auto; color: #e0d4b8; }
+.dpanel h2 { color: var(--gold); margin: 4px 0 10px; text-align: center; }
+.dpanel h3 { margin: 0; color: var(--gold); }
+.dpanel h3 em { font-style: normal; color: #c8b070; margin-left: 8px; }
+.dpanel h3 em.cpu { color: #c89070; }
+.ddraft, .dprep { width: min(1100px, 96vw); }
+.dintro { max-width: 680px; line-height: 1.7; }
+.dintro ul { padding-left: 18px; }
+.drec { text-align: center; color: var(--muted); }
+.dbtns { display: flex; gap: 10px; justify-content: center; margin-top: 12px; flex-wrap: wrap; }
+.dbtns button.big { font-size: 18px; padding: 6px 22px; color: var(--gold); }
+.dhead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.dhead span { font-size: 13px; color: var(--muted); }
+.dhead span i { font-style: normal; display: inline-block; padding: 0 3px; margin: 0 1px; border: 1px solid #3a3226; font-size: 11px; }
+.dhead span i.c { color: #c89070; } .dhead span i.p { color: #8ab0d0; } .dhead span i.on { background: #5a4a30; color: #f0e0b0; }
+.dteams { display: flex; gap: 24px; justify-content: center; margin: 4px 0 6px; flex-wrap: wrap; }
+.dteams img { width: 40px; height: 40px; image-rendering: pixelated; vertical-align: middle; background: #2a241c; margin: 0 2px; }
+.dbonds, .dcombo { font-size: 13px; margin: 4px 0 8px; }
+.dbonds i, .dcombo i { font-style: normal; display: inline-block; margin: 2px 4px; padding: 1px 6px; border: 1px solid #4a3e2c; color: #a89878; }
+.dbonds i.on, .dcombo i { color: #e0c880; border-color: #8a6a3a; background: #2e2618; }
+.dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; }
+.dcard { position: relative; background: #221e18; border: 2px solid #000; padding: 6px; text-align: center; font-size: 12px; }
+.dcard img { width: 56px; height: 56px; image-rendering: pixelated; }
+.dcard b { display: block; font-size: 15px; color: #f0e0b8; }
+.dcard small { color: var(--muted); }
+.dcard .dst { display: grid; grid-template-columns: 1fr 1fr; gap: 0 4px; margin: 3px 0; color: #c8b898; }
+.dcard .dst i { font-style: normal; }
+.dcard .dmv span { display: inline-block; margin: 1px; padding: 0 3px; background: #2e2820; color: #b8a888; font-size: 11px; }
+.dcard.can { cursor: pointer; } .dcard.can:hover { background: #342a1e; outline: 2px solid #c8a858; }
+.dcard.taken { opacity: .45; } .dcard.taken .tk { position: absolute; top: 4px; right: 4px; font-size: 11px; padding: 0 4px; background: #000; }
+.dcard.mine .tk { color: #8ab0d0; } .dcard.cpu .tk { color: #c89070; }
+.dterrs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.dterrs i { font-style: normal; font-size: 12px; padding: 2px 8px; border: 1px solid #3a3226; color: #a89878; }
+.dterrs i.on { background: #5a4a30; color: #f0e0b0; } .dterrs i.w { color: #8ab0d0; } .dterrs i.l { color: #c89070; }
+.dforms { display: flex; gap: 6px; flex-wrap: wrap; }
+.dforms button.on { background: #5a4a30; color: #f0e0b0; } .dforms button.dis { opacity: .4; }
+.dfdesc { font-size: 13px; color: #c8b898; margin: 6px 0; }
+.dlayout { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.dform { flex: none; border: 2px solid #000; }
+.dlist { flex: 1; min-width: 300px; }
+.drow { display: flex; align-items: center; gap: 6px; padding: 4px; border-bottom: 1px solid #2e2820; flex-wrap: wrap; }
+.drow .pos { width: 18px; color: var(--muted); }
+.drow img { width: 36px; height: 36px; image-rendering: pixelated; }
+.drow b { width: 54px; }
+.drow .mvup { padding: 0 6px; font-size: 11px; }
+.dmvs { display: flex; gap: 4px; flex-wrap: wrap; }
+.dmvs button { font-size: 12px; padding: 2px 6px; opacity: .65; }
+.dmvs button.on { opacity: 1; background: #4a3a26; color: #f0e0b0; border-color: #000; }
+.dmvs button.tb { box-shadow: inset 0 -2px 0 #8aa070; }
+.dbar { position: absolute; right: 12px; bottom: 12px; display: flex; gap: 6px; }
+.dend { text-align: center; min-width: 360px; }
+.dend.w h2 { color: #c8d8a0; } .dend.l h2 { color: #d8a088; }
+.dmvp i { font-style: normal; display: inline-block; margin: 2px 4px; padding: 1px 6px; background: #2a241c; }
+.dmvp i.p { color: #8ab0d0; } .dmvp i.c { color: #c89070; }

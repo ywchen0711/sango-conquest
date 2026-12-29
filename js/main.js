@@ -132,7 +132,8 @@
 
   function showTitle() {
     $('title').hidden = false; $('game').hidden = true;
-    var h = '<div class="slots">';
+    var h = S.Duel ? '<div class="duel-entry"><button id="btn-duel">⚔ 名將對決</button><span>從十六位名將中挑五位，與電腦五戰三勝：陣型、地形、招式搭配</span></div>' : '';
+    h += '<div class="slots">';
     for (var i = 0; i < SLOTS; i++) {
       var d = S.loadSlot(i);
       h += '<div class="slot' + (d ? '' : ' free') + '"><i class="no">' + (i + 1) + '</i>';
@@ -159,6 +160,7 @@
   $('title-body').addEventListener('click', function (ev) {
     var b = ev.target.closest('button');
     if (!b) return;
+    if (b.id === 'btn-duel') { S.Duel.open(); return; }
     if (b.dataset.load != null) startGame(+b.dataset.load, S.loadSlot(+b.dataset.load));
     else if (b.dataset.new != null) showPicker(+b.dataset.new);
     else if (b.dataset.del != null) {           // 刪除要問兩次，以免誤刪
