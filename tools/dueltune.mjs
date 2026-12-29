@@ -2,7 +2,7 @@
 import { createRequire } from 'module';
 const require = createRequire('C:/WulinBricks/package.json');
 const puppeteer = require('puppeteer-core'); const fs = require('fs'), path = require('path');
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^/([A-Z]:)/, '$1')), '..');
+const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1')), '..');
 const shots = process.argv[2];
 const b = await puppeteer.launch({ executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: 'new' });
 const page = await b.newPage(); await page.setViewport({ width: 1400, height: 860 });
