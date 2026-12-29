@@ -67,7 +67,7 @@ const bal = await ev((N) => {
 }, N);
 console.log('win rates', JSON.stringify(bal.rate));
 console.log('avg battle time', bal.avgT.toFixed(1), 's   timeouts', bal.timeouts);
-ok(bal.rate[0][1] <= 80 && bal.rate[bal.rate.length - 1][1] >= 20, 'no general dominates (top ' + bal.rate[0].join(':') + ', bottom ' + bal.rate[bal.rate.length - 1].join(':') + ')');
+ok(bal.rate[0][1] <= 75 && bal.rate[bal.rate.length - 1][1] >= 25, 'no general dominates (top ' + bal.rate[0].join(':') + ', bottom ' + bal.rate[bal.rate.length - 1].join(':') + ')');
 ok(bal.avgT > 20 && bal.avgT < 75, 'battle length ' + bal.avgT.toFixed(1) + 's');
 ok(!errs.length, 'no errors ' + errs.slice(0, 3).join(' | '));
 await b.close();

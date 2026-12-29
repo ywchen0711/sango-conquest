@@ -384,3 +384,9 @@ p.trait { color: #d8b870; margin: 4px 0; }
 .dend.w h2 { color: #c8d8a0; } .dend.l h2 { color: #d8a088; }
 .dmvp i { font-style: normal; display: inline-block; margin: 2px 4px; padding: 1px 6px; background: #2a241c; }
 .dmvp i.p { color: #8ab0d0; } .dmvp i.c { color: #c89070; }
+.dfilt { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin: 0 0 8px; font-size: 13px; }
+.dfilt button { padding: 2px 10px; font-size: 13px; }
+.dfilt button.on { background: #5a4a30; color: #f0e0b0; }
+.dfilt span { color: #5a4a34; margin: 0 4px; }
+.dfilt label { margin-left: 10px; color: var(--muted); cursor: pointer; }
+.dgrid { max-height: 52vh; overflow: auto; padding-right: 4px; }

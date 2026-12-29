@@ -1,4 +1,4 @@
-// 名將對決：玩家與電腦輪流從十六位三國名將中挑五位，五戰三勝。
+// 名將對決：玩家與電腦輪流從六十四位三國名將（魏、蜀、吳、群各十六位）中挑五位，五戰三勝。
 // 每一戰換一種地形；戰前可換陣型、排位置、每位武將從四招中帶兩招。招式之間有連攜（暈眩、灼燒、破甲……），隊伍有羈絆。
 (function () {
   'use strict';
@@ -99,6 +99,93 @@
   mv('yinren', { name: '隱忍', kind: 'heal', cd: 14, pow: .2, desc: '我軍兵力最低的三人回復 20%' });
   mv('qimou', { name: '奇謀', kind: 'confuse', cd: 14, r: 2.6, dur: 3, desc: '範圍內敵人「混亂」3 秒' });
 
+  // ════════════════ 擴充：再加 48 位名將，湊滿魏、蜀、吳、群各 16 位（每人四招，說明文字自動產生）════════════════
+  var STN2 = { stun: '暈眩', weak: '破甲', burn: '灼燒', slow: '緩速', low: '殘血（35% 以下）' };
+  var TN = { plain: '平原', hill: '山地', forest: '森林', river: '江河', snow: '雪原', city: '城池' };
+  function pct(v) { return (v >= 1 ? '+' : '−') + Math.round(Math.abs(v - 1) * 100) + '%'; }
+  function descOf(x) {
+    var BN = { atk: '攻擊', def: '防禦', spd: '速度' }, bs = [], fx = [];
+    for (var b in (x.buff || {})) bs.push(b === 'thorns' ? '受到攻擊反彈 ' + Math.round(x.buff[b] * 100) + '%' : BN[b] + ' ' + pct(x.buff[b]));
+    for (var f in (x.fx || {})) fx.push('「' + STN2[f] + '」' + x.fx[f] + ' 秒');
+    var d = {
+      strike: '單體重擊', sweep: '橫掃身邊敵人', roar: '震懾周圍敵人', charge: '突進敵陣後排', pierce: '直線貫穿 ' + (x.len || 5) + ' 格的敵人',
+      volley: '箭雨覆蓋一片敵人', fire: x.tag === 'fire' ? '火計燒一片敵人' : '毒計籠罩一片敵人', thunder: '落雷擊中 ' + (x.n || 3) + ' 名敵人', snipe: '狙擊遠處的敵人',
+      berserk: x.dur + ' 秒內自身', rally: '全軍 ' + x.dur + ' 秒內', guard: '全軍 ' + x.dur + ' 秒內', heal: '我軍兵力最低的三人回復 ' + Math.round((x.pow || 0) * 100) + '%',
+      selfheal: '回復 ' + Math.round((x.pow || 0) * 100) + '% 兵力', taunt: '嘲諷周圍敵人 ' + x.dur + ' 秒', confuse: '範圍內敵人「混亂」' + x.dur + ' 秒', slowall: '敵軍全體',
+    }[x.kind];
+    if (bs.length) d += (/秒內/.test(d) ? '' : '，' + (x.dur ? x.dur + ' 秒內' : '')) + bs.join('、');
+    if (x.shield) d += '，並獲得護盾';
+    if (fx.length) d += (x.kind === 'slowall' ? '' : '，並') + fx.join('、');
+    if (x.drain) d += '，吸取傷害的 ' + Math.round(x.drain * 100) + '% 回復兵力';
+    for (var v in (x.vs || {})) d += '；對' + (v === 'low' ? STN2[v] : '「' + STN2[v] + '」') + ' ×' + x.vs[v];
+    for (var t in (x.t || {})) d += '；' + TN[t] + ' ×' + x.t[t];
+    return d;
+  }
+  // [id, 名, 字, 兵種, 武, 統, 智, 速, 顏色, 陣營, 圖, [[招名, 種類, 冷卻, 參數], ×4]]
+  var NG = [
+    // ─── 魏 ───
+    ['caocao', '曹操', '孟德', 'gen', 86, 98, 94, 82, '#3a3a5a', 'wei', 'general', [['挾天子令諸侯', 'rally', 15, { buff: { atk: 1.2, def: 1.1 }, dur: 7 }], ['奸雄', 'selfheal', 15, { pow: .26, buff: { atk: 1.2 }, dur: 5 }], ['倚天劍', 'strike', 8, { pow: 2.8, vs: { low: 1.7 } }], ['魏武揮鞭', 'slowall', 16, { fx: { weak: 4, slow: 3 } }]]],
+    ['xiahouyuan', '夏侯淵', '妙才', 'bow', 91, 86, 60, 92, '#4a5a7a', 'wei', 'horsearcher', [['神速', 'berserk', 14, { buff: { spd: 1.45, atk: 1.15 }, dur: 7 }], ['疾風箭雨', 'volley', 9, { pow: 1.5, r: 2.1 }], ['定軍突襲', 'snipe', 11, { pow: 2.8, vs: { slow: 1.6 } }], ['貫日箭', 'pierce', 9, { pow: 2.3, len: 7, fx: { slow: 3 } }]]],
+    ['xuhuang', '徐晃', '公明', 'gen', 91, 88, 62, 72, '#5a5a3a', 'wei', 'halberd', [['大斧開山', 'strike', 8, { pow: 3.1, fx: { weak: 4 } }], ['長驅直入', 'charge', 11, { pow: 2.5, fx: { weak: 4 } }], ['斷糧', 'slowall', 16, { fx: { slow: 4 } }], ['周亞夫之風', 'guard', 15, { buff: { def: 1.3 }, dur: 6 }]]],
+    ['zhanghe', '張郃', '儁乂', 'cav', 91, 90, 70, 88, '#4a4a6a', 'wei', 'cavalry', [['巧變', 'berserk', 14, { buff: { spd: 1.4, atk: 1.2 }, dur: 7 }], ['槍出如龍', 'pierce', 9, { pow: 2.5, len: 5, vs: { slow: 1.5 } }], ['繞後', 'charge', 11, { pow: 2.6, fx: { stun: .9 } }], ['破陣旋槍', 'sweep', 10, { pow: 2.1, r: 2.2, fx: { slow: 3 } }]]],
+    ['yujin', '于禁', '文則', 'gen', 86, 92, 68, 66, '#4a5048', 'wei', 'spear', [['毅重', 'guard', 14, { buff: { def: 1.35 }, dur: 7 }], ['軍令如山', 'rally', 15, { buff: { atk: 1.18, def: 1.1 }, dur: 7 }], ['長槍陣', 'pierce', 9, { pow: 2.4, len: 4, fx: { slow: 3 } }], ['嚴整', 'taunt', 14, { r: 3.5, buff: { def: 1.45 }, dur: 5 }]]],
+    ['yuejin', '樂進', '文謙', 'gen', 89, 84, 50, 80, '#5a4a3a', 'wei', 'spear', [['先登', 'charge', 11, { pow: 2.6, fx: { stun: .8 } }], ['驍果', 'berserk', 14, { buff: { atk: 1.35 }, dur: 7 }], ['奮擊', 'strike', 8, { pow: 2.9, vs: { stun: 1.5 } }], ['陷陣', 'sweep', 10, { pow: 2.1, r: 2 }]]],
+    ['caoren', '曹仁', '子孝', 'gen', 88, 92, 62, 64, '#4a4a58', 'wei', 'shield', [['鐵壁', 'guard', 15, { buff: { def: 1.35 }, dur: 7, shield: .1 }], ['八門金鎖', 'slowall', 16, { fx: { slow: 4, weak: 3 } }], ['據守', 'berserk', 14, { buff: { def: 1.45, thorns: .3 }, dur: 7 }], ['盾擊', 'strike', 8, { pow: 2.5, fx: { stun: 1.3 } }]]],
+    ['pangde', '龐德', '令明', 'cav', 94, 80, 62, 82, '#5a5048', 'wei', 'heavycav', [['抬櫬決死', 'berserk', 16, { buff: { atk: 1.5, def: .8 }, dur: 7 }], ['回身斬', 'strike', 8, { pow: 3.2, vs: { weak: 1.4 } }], ['白馬將軍', 'charge', 11, { pow: 2.7, fx: { weak: 4 } }], ['冷箭', 'snipe', 12, { pow: 2.6, vs: { stun: 1.5 } }]]],
+    ['guojia', '郭嘉', '奉孝', 'str', 30, 72, 98, 70, '#5a5a70', 'wei', 'strategist', [['十勝十敗', 'rally', 15, { buff: { atk: 1.2, spd: 1.1 }, dur: 7 }], ['遺計', 'confuse', 14, { r: 2.6, dur: 3 }], ['鬼謀', 'thunder', 12, { pow: 2.2, n: 3, fx: { weak: 4 } }], ['天妒', 'heal', 15, { pow: .2 }]]],
+    ['xunyu', '荀彧', '文若', 'str', 30, 86, 96, 62, '#4a5a5a', 'wei', 'strategist', [['王佐之才', 'guard', 15, { buff: { def: 1.25 }, dur: 7, shield: .1 }], ['驅虎吞狼', 'confuse', 14, { r: 2.8, dur: 3 }], ['二虎競食', 'slowall', 16, { fx: { weak: 5 } }], ['節命', 'heal', 14, { pow: .22 }]]],
+    ['jiaxu', '賈詡', '文和', 'str', 40, 86, 97, 70, '#3a3a40', 'wei', 'sorcerer', [['亂武', 'thunder', 13, { pow: 1.6, n: 5 }], ['毒計', 'fire', 12, { pow: 2, r: 2.3, fx: { burn: 6 } }], ['離間', 'confuse', 14, { r: 2.8, dur: 3.5 }], ['帷幄', 'slowall', 16, { fx: { slow: 4, weak: 3 } }]]],
+    // ─── 蜀 ───
+    ['liubei', '劉備', '玄德', 'gen', 76, 90, 80, 72, '#4a6a4a', 'shu', 'general', [['仁德', 'heal', 14, { pow: .24 }], ['雙股劍', 'sweep', 10, { pow: 2.1, r: 2.1 }], ['激將', 'rally', 15, { buff: { atk: 1.25 }, dur: 7 }], ['桃園結義', 'guard', 15, { buff: { def: 1.25, atk: 1.1 }, dur: 7 }]]],
+    ['weiyan', '魏延', '文長', 'gen', 92, 84, 60, 78, '#7a4030', 'shu', 'halberd', [['子午谷奇謀', 'charge', 11, { pow: 2.8, fx: { stun: 1 } }], ['狂骨', 'berserk', 14, { buff: { atk: 1.4, def: .85 }, dur: 7 }], ['鎮守漢中', 'guard', 15, { buff: { def: 1.3 }, dur: 6 }], ['反骨斬', 'strike', 8, { pow: 3, drain: .3 }]]],
+    ['jiangwei', '姜維', '伯約', 'cav', 90, 90, 90, 84, '#4a6a7a', 'shu', 'cavalry', [['九伐中原', 'rally', 15, { buff: { atk: 1.2 }, dur: 7 }], ['麒麟槍', 'pierce', 9, { pow: 2.5, len: 5, vs: { weak: 1.5 } }], ['膽大如卵', 'berserk', 14, { buff: { atk: 1.3, spd: 1.2 }, dur: 7 }], ['兵法傳承', 'fire', 12, { pow: 1.8, r: 2.2, fx: { burn: 4 }, tag: 'fire' }]]],
+    ['pangtong', '龐統', '士元', 'str', 30, 78, 94, 62, '#5a4a3a', 'shu', 'strategist', [['連環計', 'slowall', 15, { fx: { slow: 5, weak: 3 } }], ['落鳳', 'thunder', 12, { pow: 2.3, n: 3, fx: { stun: .8 } }], ['鳳雛火計', 'fire', 11, { pow: 2.1, r: 2.4, fx: { burn: 5 }, tag: 'fire', t: { forest: 1.3 } }], ['涅槃', 'heal', 16, { pow: .2 }]]],
+    ['fazheng', '法正', '孝直', 'str', 40, 86, 96, 70, '#3a4a3a', 'shu', 'strategist', [['居高臨下', 'thunder', 12, { pow: 2.6, n: 2, fx: { weak: 4 }, t: { hill: 1.3 } }], ['恩怨分明', 'confuse', 14, { r: 2.4, dur: 3 }], ['奇謀破陣', 'slowall', 16, { fx: { weak: 5, slow: 3 } }], ['眩惑', 'snipe', 11, { pow: 2.8, st: 'int', vs: { slow: 1.6 } }]]],
+    ['madai', '馬岱', '伯瞻', 'cav', 88, 80, 60, 86, '#6a6a5a', 'shu', 'cavalry', [['誰敢殺我', 'strike', 8, { pow: 3, vs: { low: 1.8 } }], ['潛騎', 'charge', 11, { pow: 2.5, fx: { slow: 3 } }], ['西涼槍', 'pierce', 9, { pow: 2.4, len: 5 }], ['伏兵', 'berserk', 14, { buff: { atk: 1.3, spd: 1.3 }, dur: 6 }]]],
+    ['guanping', '關平', '坦之', 'gen', 86, 82, 70, 76, '#4a6a4a', 'shu', 'general', [['隨父征戰', 'rally', 15, { buff: { atk: 1.18, def: 1.1 }, dur: 7 }], ['青龍刀法', 'strike', 8, { pow: 2.9, vs: { weak: 1.4 } }], ['護父', 'guard', 15, { buff: { def: 1.25 }, shield: .12, dur: 6 }], ['斷後', 'sweep', 10, { pow: 2, r: 2.2, fx: { slow: 3 } }]]],
+    ['huangyueying', '黃月英', '', 'bow', 50, 72, 92, 74, '#7a6a4a', 'shu', 'crossbow', [['諸葛連弩', 'volley', 9, { pow: 1.6, r: 2, fx: { weak: 3 } }], ['木牛流馬', 'guard', 15, { buff: { def: 1.2, spd: 1.15 }, dur: 7 }], ['機關火器', 'fire', 12, { pow: 2, r: 2.3, fx: { burn: 5 }, tag: 'fire' }], ['奇巧', 'snipe', 11, { pow: 2.6, st: 'int', vs: { slow: 1.6 } }]]],
+    ['wangping', '王平', '子均', 'bow', 80, 84, 70, 72, '#4a5a3a', 'shu', 'crossbow', [['無當飛軍', 'volley', 9, { pow: 1.5, r: 2.2, fx: { slow: 3 } }], ['據險', 'guard', 15, { buff: { def: 1.3 }, dur: 7 }], ['鎮北', 'snipe', 11, { pow: 2.7, vs: { weak: 1.5 } }], ['飛軍突擊', 'berserk', 14, { buff: { atk: 1.25, spd: 1.25 }, dur: 7 }]]],
+    ['yanyan', '嚴顏', '', 'bow', 82, 80, 66, 64, '#6a5a4a', 'shu', 'archer', [['老當益壯', 'berserk', 15, { buff: { atk: 1.3, def: 1.15 }, dur: 8 }], ['斷頭將軍', 'taunt', 14, { r: 3.5, buff: { def: 1.4 }, dur: 5 }], ['硬弓', 'snipe', 10, { pow: 3, vs: { stun: 1.6 } }], ['巴郡箭雨', 'volley', 10, { pow: 1.5, r: 2.1 }]]],
+    // ─── 吳 ───
+    ['sunjian', '孫堅', '文台', 'gen', 92, 90, 70, 80, '#8a3a30', 'wu', 'general', [['江東猛虎', 'berserk', 14, { buff: { atk: 1.35, spd: 1.2 }, dur: 7 }], ['古錠刀', 'strike', 8, { pow: 3.1, vs: { burn: 1.4 } }], ['英魂', 'rally', 15, { buff: { atk: 1.22 }, dur: 7 }], ['破虜', 'charge', 11, { pow: 2.6, fx: { weak: 4 } }]]],
+    ['sunquan', '孫權', '仲謀', 'gen', 70, 90, 86, 72, '#6a3a3a', 'wu', 'general', [['制衡', 'heal', 14, { pow: .2 }], ['坐斷東南', 'guard', 15, { buff: { def: 1.3 }, dur: 7, shield: .1 }], ['碧眼兒', 'rally', 15, { buff: { atk: 1.2, spd: 1.1 }, dur: 7 }], ['拔刀斫案', 'strike', 9, { pow: 2.6, fx: { stun: 1 } }]]],
+    ['luxun', '陸遜', '伯言', 'str', 60, 92, 96, 76, '#8a4a40', 'wu', 'strategist', [['火燒連營', 'fire', 12, { pow: 2.1, r: 2.5, fx: { burn: 6 }, tag: 'fire', t: { forest: 1.4 } }], ['謙遜', 'guard', 15, { buff: { def: 1.25 }, dur: 7 }], ['焰鎖', 'fire', 9, { pow: 1.6, r: 1.8, fx: { burn: 4 }, tag: 'fire' }], ['夷陵', 'slowall', 16, { fx: { slow: 4, burn: 3 } }]]],
+    ['lvmeng', '呂蒙', '子明', 'gen', 88, 89, 86, 76, '#6a4a3a', 'wu', 'general', [['白衣渡江', 'charge', 11, { pow: 2.6, fx: { stun: 1 }, t: { river: 1.4 } }], ['士別三日', 'berserk', 14, { buff: { atk: 1.25, spd: 1.25 }, dur: 7 }], ['吳下阿蒙', 'strike', 8, { pow: 2.9, vs: { stun: 1.5 } }], ['奪荊州', 'slowall', 16, { fx: { weak: 4 } }]]],
+    ['huanggai', '黃蓋', '公覆', 'gen', 86, 84, 66, 66, '#6a3a2a', 'wu', 'general', [['詐降', 'berserk', 14, { buff: { atk: 1.4, def: .85 }, dur: 7 }], ['火船', 'fire', 12, { pow: 2.2, r: 2.4, st: 'str', fx: { burn: 5 }, tag: 'fire', t: { river: 1.4 } }], ['鐵鞭', 'strike', 8, { pow: 2.8, fx: { weak: 4 } }], ['老將', 'guard', 15, { buff: { def: 1.25 }, dur: 6 }]]],
+    ['zhoutai', '周泰', '幼平', 'gen', 88, 78, 50, 72, '#5a3a3a', 'wu', 'shield', [['不屈', 'selfheal', 14, { pow: .32 }], ['護主', 'guard', 15, { buff: { def: 1.2 }, shield: .16, dur: 6 }], ['奮威', 'taunt', 14, { r: 3.8, buff: { def: 1.5 }, dur: 6 }], ['血戰', 'strike', 8, { pow: 2.7, drain: .35 }]]],
+    ['lusu', '魯肅', '子敬', 'str', 50, 90, 95, 66, '#5a5a4a', 'wu', 'strategist', [['聯劉抗曹', 'rally', 15, { buff: { atk: 1.2, def: 1.1 }, dur: 7 }], ['榻上策', 'guard', 15, { buff: { def: 1.3 }, dur: 7 }], ['指囷相贈', 'heal', 14, { pow: .22 }], ['舟師火攻', 'fire', 12, { pow: 2.1, r: 2.4, fx: { burn: 5 }, tag: 'fire', t: { river: 1.3 } }]]],
+    ['lingtong', '凌統', '公績', 'gen', 88, 80, 60, 88, '#7a4a4a', 'wu', 'general', [['旋風', 'sweep', 9, { pow: 2.2, r: 2.3 }], ['舞刀', 'strike', 8, { pow: 2.8, vs: { slow: 1.5 } }], ['斷後死戰', 'taunt', 14, { r: 3.4, buff: { def: 1.4 }, dur: 5 }], ['烈勇', 'berserk', 14, { buff: { spd: 1.4, atk: 1.2 }, dur: 7 }]]],
+    ['chengpu', '程普', '德謀', 'gen', 84, 86, 72, 70, '#6a4040', 'wu', 'halberd', [['鐵脊蛇矛', 'pierce', 9, { pow: 2.4, len: 5 }], ['癘火', 'fire', 12, { pow: 1.9, r: 2.3, st: 'str', fx: { burn: 5 }, tag: 'fire' }], ['老成', 'guard', 15, { buff: { def: 1.3 }, dur: 6 }], ['江東宿將', 'rally', 15, { buff: { atk: 1.18 }, dur: 8 }]]],
+    ['sunshangxiang', '孫尚香', '', 'bow', 82, 72, 70, 88, '#9a4a4a', 'wu', 'crossbow', [['弓腰姬', 'volley', 9, { pow: 1.5, r: 2, fx: { slow: 3 } }], ['梟姬', 'snipe', 10, { pow: 2.9, vs: { slow: 1.6 } }], ['結姻', 'heal', 15, { pow: .2 }], ['劍舞', 'berserk', 14, { buff: { spd: 1.4, atk: 1.2 }, dur: 7 }]]],
+    ['xusheng', '徐盛', '文嚮', 'bow', 84, 86, 72, 76, '#6a4a4a', 'wu', 'crossbow', [['疑城', 'guard', 15, { buff: { def: 1.3 }, shield: .1, dur: 6 }], ['破軍', 'snipe', 10, { pow: 2.6, vs: { weak: 1.5 } }], ['江上箭陣', 'volley', 10, { pow: 1.5, r: 2.2, t: { river: 1.4 } }], ['斷纜', 'slowall', 16, { fx: { weak: 5 } }]]],
+    ['dingfeng', '丁奉', '承淵', 'gen', 91, 88, 68, 86, '#7a5040', 'wu', 'general', [['雪中奮短兵', 'berserk', 14, { buff: { atk: 1.35, spd: 1.25 }, dur: 7, t: { snow: 1.5 } }], ['短兵', 'strike', 7, { pow: 2.6, vs: { slow: 1.5 } }], ['奮迅', 'charge', 11, { pow: 2.5, fx: { slow: 3 } }], ['斬將', 'strike', 10, { pow: 3, vs: { low: 1.9 } }]]],
+    // ─── 群 ───
+    ['dongzhuo', '董卓', '仲穎', 'cav', 88, 88, 60, 58, '#5a3030', 'qun', 'heavycav', [['酒池肉林', 'selfheal', 14, { pow: .3, buff: { atk: 1.15 }, dur: 5 }], ['暴虐', 'roar', 13, { r: 3, fx: { weak: 5 } }], ['橫征', 'strike', 8, { pow: 2.9, drain: .4 }], ['涼州兵', 'charge', 11, { pow: 2.6, fx: { slow: 3 } }]]],
+    ['yuanshao', '袁紹', '本初', 'gen', 76, 92, 72, 66, '#7a6a3a', 'qun', 'general', [['四世三公', 'rally', 15, { buff: { atk: 1.22, def: 1.1 }, dur: 7 }], ['河北箭陣', 'volley', 10, { pow: 1.8, r: 2.4 }], ['名門', 'guard', 15, { buff: { def: 1.3 }, dur: 6 }], ['盟主號令', 'slowall', 16, { fx: { weak: 4 } }]]],
+    ['yanliang', '顏良', '', 'gen', 94, 86, 40, 78, '#6a5a30', 'qun', 'general', [['河北猛將', 'strike', 8, { pow: 3.2, vs: { weak: 1.4 } }], ['衝陣', 'charge', 11, { pow: 2.7, fx: { stun: .9 } }], ['怒斬', 'sweep', 10, { pow: 2.2, r: 2.2 }], ['虎威', 'roar', 13, { r: 3, fx: { weak: 4 } }]]],
+    ['wenchou', '文醜', '', 'gen', 93, 80, 35, 80, '#5a5a3a', 'qun', 'general', [['延津', 'charge', 11, { pow: 2.7, fx: { slow: 3 } }], ['鐵槍', 'pierce', 9, { pow: 2.6, len: 5 }], ['猛擊', 'strike', 8, { pow: 3, vs: { slow: 1.5 } }], ['狂吼', 'berserk', 14, { buff: { atk: 1.4 }, dur: 7 }]]],
+    ['huaxiong', '華雄', '', 'cav', 90, 80, 40, 76, '#6a3a2a', 'qun', 'heavycav', [['連斬四將', 'sweep', 10, { pow: 2.3, r: 2.3, vs: { low: 1.6 } }], ['汜水關', 'taunt', 14, { r: 3.5, buff: { def: 1.45 }, dur: 6 }], ['驍騎', 'charge', 11, { pow: 2.6, fx: { weak: 3 } }], ['揚威', 'berserk', 14, { buff: { atk: 1.35, spd: 1.2 }, dur: 6 }]]],
+    ['diaochan', '貂蟬', '', 'str', 30, 90, 96, 90, '#8a5a6a', 'qun', 'assassin', [['閉月', 'confuse', 12, { r: 3.2, dur: 4 }], ['美人計', 'slowall', 16, { fx: { stun: 1.2, weak: 4 } }], ['傾城舞', 'heal', 15, { pow: .22 }], ['回眸', 'snipe', 10, { pow: 2.8, st: 'int', vs: { weak: 1.7 } }]]],
+    ['zhangjiao', '張角', '', 'str', 40, 86, 92, 66, '#7a6a2a', 'qun', 'sorcerer', [['太平要術', 'heal', 14, { pow: .22 }], ['雷公助我', 'thunder', 12, { pow: 2, n: 3, fx: { stun: .7 } }], ['黃天當立', 'rally', 15, { buff: { atk: 1.25 }, dur: 7 }], ['符水', 'guard', 15, { buff: { def: 1.2 }, shield: .1, dur: 6 }]]],
+    ['gaoshun', '高順', '', 'gen', 88, 90, 60, 70, '#4a4a4a', 'qun', 'shield', [['陷陣營', 'charge', 11, { pow: 2.6, fx: { stun: 1 } }], ['清白', 'guard', 15, { buff: { def: 1.35 }, dur: 6 }], ['破陣', 'strike', 8, { pow: 2.9, vs: { stun: 1.6 } }], ['死戰', 'berserk', 14, { buff: { atk: 1.3, def: 1.2 }, dur: 6 }]]],
+    ['chengong', '陳宮', '公台', 'str', 50, 84, 95, 66, '#4a4a5a', 'qun', 'strategist', [['濮陽火計', 'fire', 12, { pow: 2.1, r: 2.4, fx: { burn: 5 }, tag: 'fire' }], ['斷糧道', 'slowall', 16, { fx: { slow: 4 } }], ['明策', 'rally', 15, { buff: { atk: 1.2 }, dur: 7 }], ['剛直', 'confuse', 14, { r: 2.4, dur: 3 }]]],
+    ['gongsunzan', '公孫瓚', '伯珪', 'cav', 89, 88, 62, 88, '#8a8a80', 'qun', 'cavalry', [['白馬義從', 'charge', 11, { pow: 2.6, fx: { slow: 3 } }], ['騎射', 'volley', 9, { pow: 1.4, r: 2 }], ['易京', 'guard', 15, { buff: { def: 1.3 }, dur: 6 }], ['雙頭槊', 'pierce', 9, { pow: 2.4, len: 5, vs: { slow: 1.4 } }]]],
+    ['menghuo', '孟獲', '', 'gen', 91, 86, 40, 66, '#6a4a2a', 'qun', 'rattan', [['七擒不服', 'selfheal', 13, { pow: .3, buff: { atk: 1.15 }, dur: 5 }], ['藤甲', 'guard', 15, { buff: { def: 1.35 }, dur: 7 }], ['南蠻象兵', 'charge', 11, { pow: 2.7, fx: { stun: 1 } }], ['蠻王怒', 'roar', 13, { r: 3, fx: { stun: 1.2 } }]]],
+    ['zhurong', '祝融', '', 'bow', 82, 72, 60, 88, '#8a4a3a', 'qun', 'assassin', [['飛刀', 'snipe', 9, { pow: 2.8, vs: { stun: 1.6 } }], ['火神後裔', 'fire', 12, { pow: 1.9, r: 2.2, st: 'str', fx: { burn: 5 }, tag: 'fire' }], ['連環飛刀', 'volley', 9, { pow: 1.5, r: 1.8, fx: { weak: 3 } }], ['烈性', 'berserk', 14, { buff: { spd: 1.4, atk: 1.2 }, dur: 7 }]]],
+    ['mateng', '馬騰', '壽成', 'cav', 89, 88, 60, 82, '#6a6050', 'qun', 'cavalry', [['西涼之主', 'rally', 15, { buff: { atk: 1.15, spd: 1.15 }, dur: 7 }], ['羌騎', 'charge', 11, { pow: 2.6, fx: { weak: 3 }, t: { plain: 1.3 } }], ['伏波之後', 'strike', 8, { pow: 2.8, vs: { weak: 1.4 } }], ['衣帶詔', 'guard', 15, { buff: { def: 1.25 }, dur: 6 }]]],
+    ['zuoci', '左慈', '元放', 'str', 40, 80, 96, 80, '#6a6a6a', 'qun', 'sorcerer', [['幻化', 'berserk', 14, { buff: { def: 1.5, spd: 1.3 }, dur: 7 }], ['擲杯', 'confuse', 13, { r: 2.6, dur: 3 }], ['遁甲天書', 'thunder', 12, { pow: 2.2, n: 3, fx: { slow: 3 } }], ['戲曹', 'slowall', 16, { fx: { weak: 4, slow: 3 } }]]],
+    ['huatuo', '華佗', '元化', 'str', 30, 60, 90, 70, '#7a7a60', 'qun', 'strategist', [['青囊書', 'heal', 11, { pow: .26 }], ['五禽戲', 'rally', 15, { buff: { spd: 1.2, def: 1.1 }, dur: 7 }], ['麻沸散', 'confuse', 14, { r: 2.4, dur: 2.5 }], ['急救', 'guard', 15, { buff: { def: 1.15 }, shield: .14, dur: 6 }]]],
+  ];
+  var NEWG = NG.map(function (r) {
+    var moves = r[11].map(function (m, i) {
+      var id = r[0] + '_' + i, o = Object.assign({ name: m[0], kind: m[1], cd: m[2] }, m[3] || {});
+      if (!o.st && /^(strike|sweep|charge|pierce|volley|snipe)$/.test(o.kind)) o.st = 'str';
+      if (!o.st && /^(fire|thunder)$/.test(o.kind)) o.st = 'int';
+      o.desc = descOf(o); mv(id, o); return id;
+    });
+    return { id: r[0], name: r[1], zi: r[2], type: r[3], str: r[4], lead: r[5], int: r[6], agi: r[7], col: r[8], fac: r[9], sp: r[10], moves: moves };
+  });
+
   // 招式強化：冷卻加倍，但威力、持續時間、增益幅度都變強；說明文字裡的數字跟著改
   var CD_X = 2, POW_X = 1.75, HEAL_X = 1.6, DUR_X = 1.4, BUF_X = 1.6, SHD_X = 1.7;
   Object.keys(MV).forEach(function (id) {
@@ -118,26 +205,28 @@
     x.desc += '；威力加強';
   });
 
-  // ════════════════ 十六名將 ════════════════
+  // ════════════════ 名將（原本十六位；擴充的四十八位在上面 NG）════════════════
   // 兵種：gen 步將（近戰）、cav 騎將（近戰、快）、bow 弓將（遠程）、str 謀士（遠程、智力）
   var GENS = [
     { id: 'lvbu', name: '呂布', zi: '奉先', type: 'cav', str: 100, lead: 88, int: 30, agi: 92, col: '#7a3434', fac: 'qun', moves: ['wushuang', 'fangtian', 'yuanmen', 'renzhong'] },
     { id: 'guanyu', name: '關羽', zi: '雲長', type: 'gen', str: 97, lead: 95, int: 75, agi: 74, col: '#3f6b3f', fac: 'shu', moves: ['qinglong', 'tuodao', 'weizhen', 'guagu'] },
     { id: 'zhangfei', name: '張飛', zi: '翼德', type: 'gen', str: 98, lead: 85, int: 30, agi: 76, col: '#3a3a44', fac: 'shu', moves: ['changban', 'shemao', 'yanren', 'zuinu'] },
     { id: 'zhaoyun', name: '趙雲', zi: '子龍', type: 'cav', str: 96, lead: 91, int: 76, agi: 94, col: '#5a6a7a', fac: 'shu', moves: ['qijin', 'longdan', 'bainiao', 'yishen'] },
-    { id: 'machao', name: '馬超', zi: '孟起', type: 'cav', str: 97, lead: 86, int: 44, agi: 92, col: '#6a6e78', fac: 'shu', moves: ['xiliang', 'jinma', 'shenwei', 'tuzhen'] },
+    { id: 'machao', name: '馬超', zi: '孟起', type: 'cav', str: 95, lead: 85, int: 44, agi: 90, col: '#6a6e78', fac: 'shu', moves: ['xiliang', 'jinma', 'shenwei', 'tuzhen'] },
     { id: 'huangzhong', name: '黃忠', zi: '漢升', type: 'bow', str: 93, lead: 86, int: 60, agi: 74, col: '#7a6a40', fac: 'shu', moves: ['baibu', 'lianzhu', 'baodao', 'huoshi'] },
-    { id: 'dianwei', name: '典韋', zi: '', type: 'gen', str: 95, lead: 70, int: 35, agi: 66, col: '#5a4030', fac: 'wei', moves: ['shuangji', 'elai', 'sheshen', 'kuangji'] },
+    { id: 'dianwei', name: '典韋', zi: '', type: 'gen', str: 97, lead: 78, int: 35, agi: 66, col: '#5a4030', fac: 'wei', moves: ['shuangji', 'elai', 'sheshen', 'kuangji'] },
     { id: 'xuchu', name: '許褚', zi: '仲康', type: 'gen', str: 97, lead: 78, int: 30, agi: 70, col: '#4a4a5a', fac: 'wei', moves: ['luoyi', 'huchi', 'libashan', 'huwei'] },
-    { id: 'zhangliao', name: '張遼', zi: '文遠', type: 'cav', str: 92, lead: 93, int: 78, agi: 86, col: '#5a6070', fac: 'wei', moves: ['xiaoyao', 'babai', 'liaolai', 'tuxi'] },
+    { id: 'zhangliao', name: '張遼', zi: '文遠', type: 'cav', str: 95, lead: 95, int: 78, agi: 86, col: '#5a6070', fac: 'wei', moves: ['xiaoyao', 'babai', 'liaolai', 'tuxi'] },
     { id: 'xiahoudun', name: '夏侯惇', zi: '元讓', type: 'gen', str: 92, lead: 91, int: 58, agi: 74, col: '#4a5a8a', fac: 'wei', moves: ['bashi', 'ganglie', 'duyan', 'weiwu'] },
     { id: 'ganning', name: '甘寧', zi: '興霸', type: 'gen', str: 96, lead: 88, int: 64, agi: 92, col: '#7a3a3a', fac: 'wu', moves: ['baiqi', 'jinfan', 'lingdang', 'jiangshang'] },
     { id: 'taishici', name: '太史慈', zi: '子義', type: 'bow', str: 93, lead: 82, int: 64, agi: 82, col: '#7a4a3a', fac: 'wu', moves: ['shenting', 'liannu', 'xinyi', 'zhengxian'] },
-    { id: 'sunce', name: '孫策', zi: '伯符', type: 'gen', str: 94, lead: 92, int: 70, agi: 88, col: '#8a4a3a', fac: 'wu', moves: ['xiaobawang', 'bawang', 'jiangdong', 'jiang'] },
+    { id: 'sunce', name: '孫策', zi: '伯符', type: 'gen', str: 92, lead: 90, int: 70, agi: 84, col: '#8a4a3a', fac: 'wu', moves: ['xiaobawang', 'bawang', 'jiangdong', 'jiang'] },
     { id: 'zhouyu', name: '周瑜', zi: '公瑾', type: 'str', str: 70, lead: 94, int: 96, agi: 76, col: '#8a4048', fac: 'wu', moves: ['chibi', 'lianhuan', 'kurou', 'quwu'] },
     { id: 'zhuge', name: '諸葛亮', zi: '孔明', type: 'str', str: 40, lead: 92, int: 100, agi: 72, col: '#b8b2a0', fac: 'shu', moves: ['dongfeng', 'bazhen', 'kongcheng', 'huoji'] },
     { id: 'simayi', name: '司馬懿', zi: '仲達', type: 'str', str: 60, lead: 96, int: 98, agi: 70, col: '#3a3a50', fac: 'wei', moves: ['yingshi', 'tianlei', 'yinren', 'qimou'] },
   ];
+  GENS.push.apply(GENS, NEWG);
+  function spr(x) { return x.sp || TYPE[x.type].sprite; }
   var GBY = {}; GENS.forEach(function (g) { GBY[g.id] = g; });
   var TYPE = {
     gen: { name: '步將', sprite: 'general', range: 1.15, hp: 1, spd: 0 },
@@ -178,6 +267,23 @@
     { name: '江東英傑', ids: ['ganning', 'taishici', 'sunce', 'zhouyu'], need: 2, desc: '2 人以上：速度 +10%', fn: function () { return { spd: 1.1 }; } },
     { name: '臥龍冢虎', ids: ['zhuge', 'simayi'], need: 2, desc: '諸葛亮、司馬懿同隊：招式冷卻 −15%', fn: function () { return { cd: .85 }; } },
     { name: '既生瑜何生亮', ids: ['zhuge', 'zhouyu'], need: 2, desc: '諸葛亮、周瑜同隊：火計類招式 ×1.25', fn: function () { return { fire: 1.25 }; } },
+    { name: '五子良將', ids: ['zhangliao', 'xuhuang', 'zhanghe', 'yujin', 'yuejin'], need: 3, desc: '3 人：攻防 +8%；5 人：攻防 +16%', fn: function (n) { var v = n >= 5 ? 1.16 : 1.08; return { atk: v, def: v }; } },
+    { name: '曹氏宗親', ids: ['caocao', 'caoren', 'xiahoudun', 'xiahouyuan'], need: 2, desc: '2 人以上：兵力 +10%', fn: function () { return { hp: 1.1 }; } },
+    { name: '魏國謀臣', ids: ['guojia', 'xunyu', 'jiaxu', 'simayi'], need: 2, desc: '2 人以上：招式冷卻 −12%', fn: function () { return { cd: .88 }; } },
+    { name: '三顧茅廬', ids: ['liubei', 'zhuge'], need: 2, desc: '劉備、諸葛亮同隊：攻擊 +8%、冷卻 −10%', fn: function () { return { atk: 1.08, cd: .9 }; } },
+    { name: '臥龍鳳雛', ids: ['zhuge', 'pangtong'], need: 2, desc: '諸葛亮、龐統同隊：火計類招式 ×1.3', fn: function () { return { fire: 1.3 }; } },
+    { name: '神機夫婦', ids: ['zhuge', 'huangyueying'], need: 2, desc: '諸葛亮、黃月英同隊：防禦 +8%、遠程 +8%', fn: function () { return { def: 1.08, ranged: 1.08 }; } },
+    { name: '蜀漢後繼', ids: ['jiangwei', 'weiyan', 'wangping', 'madai', 'guanping'], need: 2, desc: '2 人以上：攻擊 +8%', fn: function () { return { atk: 1.08 }; } },
+    { name: '孫氏三代', ids: ['sunjian', 'sunce', 'sunquan', 'sunshangxiang'], need: 2, desc: '2 人：攻擊 +10%；3 人以上：攻擊 +18%', fn: function (n) { return { atk: n >= 3 ? 1.18 : 1.1 }; } },
+    { name: '四大都督', ids: ['zhouyu', 'lusu', 'lvmeng', 'luxun'], need: 2, desc: '2 人以上：招式冷卻 −12%', fn: function () { return { cd: .88 }; } },
+    { name: '江表虎臣', ids: ['chengpu', 'huanggai', 'zhoutai', 'lingtong', 'ganning', 'xusheng', 'dingfeng', 'taishici'], need: 3, desc: '3 人以上：攻擊 +10%、兵力 +6%', fn: function () { return { atk: 1.1, hp: 1.06 }; } },
+    { name: '河北雙雄', ids: ['yuanshao', 'yanliang', 'wenchou'], need: 2, desc: '2 人以上：攻擊 +10%', fn: function () { return { atk: 1.1 }; } },
+    { name: '西涼鐵騎', ids: ['mateng', 'machao', 'madai', 'pangde'], need: 2, desc: '2 人以上：速度 +12%', fn: function () { return { spd: 1.12 }; } },
+    { name: '白馬銀槍', ids: ['gongsunzan', 'zhaoyun'], need: 2, desc: '公孫瓚、趙雲同隊：速度 +12%', fn: function () { return { spd: 1.12 }; } },
+    { name: '南中蠻王', ids: ['menghuo', 'zhurong'], need: 2, desc: '孟獲、祝融同隊：兵力 +15%', fn: function () { return { hp: 1.15 }; } },
+    { name: '呂布舊部', ids: ['lvbu', 'gaoshun', 'chengong', 'diaochan'], need: 2, desc: '2 人以上：攻擊 +10%', fn: function () { return { atk: 1.1 }; } },
+    { name: '董卓之亂', ids: ['dongzhuo', 'huaxiong', 'lvbu'], need: 2, desc: '2 人以上：兵力 +10%', fn: function () { return { hp: 1.1 }; } },
+    { name: '方外奇人', ids: ['zhangjiao', 'zuoci', 'huatuo'], need: 2, desc: '2 人以上：招式冷卻 −15%', fn: function () { return { cd: .85 }; } },
     { name: '人中呂布', ids: ['lvbu'], need: 1, desc: '呂布自身攻擊 +12%（只對呂布）', self: 'lvbu', fn: function () { return { atk: 1.12 }; } },
   ];
   function bondsOf(ids) {
@@ -320,7 +426,7 @@
         });
       });
     });
-    Q.units.forEach(function (u) { u.img = [S.spriteImg(u.ty.sprite, { a: u.g.col, b: '#c8a858' }, 0, false), S.spriteImg(u.ty.sprite, { a: u.g.col, b: '#c8a858' }, 1, false), S.spriteImg(u.ty.sprite, { a: u.g.col, b: '#c8a858' }, 0, true), S.spriteImg(u.ty.sprite, { a: u.g.col, b: '#c8a858' }, 1, true)]; u.hurt = [S.spriteImg(u.ty.sprite, { a: u.g.col, b: '#c8a858' }, 0, false, '#a83a2a'), S.spriteImg(u.ty.sprite, { a: u.g.col, b: '#c8a858' }, 0, true, '#a83a2a')]; });
+    Q.units.forEach(function (u) { u.sp = spr(u.g); u.img = [S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 0, false), S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 1, false), S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 0, true), S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 1, true)]; u.hurt = [S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 0, false, '#a83a2a'), S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 0, true, '#a83a2a')]; });
     buildField();
   }
   function alive(s) { return Q.units.filter(function (u) { return u.side === s && u.hp > 0; }); }
@@ -339,11 +445,12 @@
     var def = t.g.lead * t.md.def * buf(t, 'def') * (stA(t, 'weak') ? .65 : 1);
     var d = amt * 100 / (55 + def * .7);
     if (o.int) d = amt * 100 / (60 + (t.g.int * .35 + t.g.lead * .4) * t.md.def * (stA(t, 'weak') ? .7 : 1));
-    if (o.vs) for (var k in o.vs) if (stA(t, k)) { d *= o.vs[k]; o.combo = 1; }
+    if (o.vs) for (var k in o.vs) if (k === 'low' ? t.hp < t.max * .35 : stA(t, k)) { d *= o.vs[k]; o.combo = 1; }
     d *= rnd(.9, 1.1);
     if (t.shield > 0) { var ab = Math.min(t.shield, d); t.shield -= ab; d -= ab; }
     d = Math.max(1, Math.round(d));
     t.hp -= d; a.dmg += d; t.flash = .18;
+    if (o.drain && a.hp > 0) { var dr = d * o.drain; a.hp = Math.min(a.max, a.hp + dr); }
     var th = 0; t.buf.forEach(function (bb) { if (bb.k.thorns) th += bb.k.thorns; });
     if (th && a !== t && !o.dot && a.hp > 0) a.hp = Math.max(1, a.hp - d * th);
     Q.nums.push({ x: t.x + rnd(-.2, .2), y: t.y - 1.3, v: d, t: 0, big: !!o.big, combo: !!o.combo, col: o.dot ? '#c8803a' : t.side === 0 ? '#e09078' : '#e8dcb8' });
@@ -648,7 +755,7 @@
     var x = mvx.m, side = u.side, fs = foesOf(u), al = alliesOf(u), tk = Q.terrs[Q.round];
     var st = x.st === 'int' ? u.g.int : u.g.str;
     var base = st * (x.pow || 1) * 1.3 * u.md.atk * buf(u, 'atk') * u.md.move * (x.t && x.t[tk] ? x.t[tk] : 1) * (x.tag === 'fire' ? u.md.fire : 1);
-    var o = { vs: x.vs, int: x.st === 'int', big: 1 };
+    var o = { vs: x.vs, int: x.st === 'int', big: 1, drain: x.drain };
     u.say = { txt: x.name, t: 0 };
     u.mvAnim = .45; sfx('skill');
     var c = nearest(u, fs);
@@ -920,7 +1027,7 @@
   }
 
   // ════════════════ 介面 ════════════════
-  function icon(x, flip) { var im = S.spriteImg(TYPE[x.type].sprite, { a: x.col, b: '#c8a858' }, 0, !!flip); var c = document.createElement('canvas'); c.width = c.height = 56; var gg = c.getContext('2d'); gg.imageSmoothingEnabled = false; var s = 56 / Math.max(im.width, im.height); gg.drawImage(im, (56 - im.width * s) / 2, (56 - im.height * s) / 2, im.width * s, im.height * s); return c.toDataURL(); }
+  function icon(x, flip) { var im = S.spriteImg(spr(x), { a: x.col, b: '#c8a858' }, 0, !!flip); var c = document.createElement('canvas'); c.width = c.height = 56; var gg = c.getContext('2d'); gg.imageSmoothingEnabled = false; var s = 56 / Math.max(im.width, im.height); gg.drawImage(im, (56 - im.width * s) / 2, (56 - im.height * s) / 2, im.width * s, im.height * s); return c.toDataURL(); }
   var iconCache = {};
   function ic(id) { return iconCache[id] || (iconCache[id] = icon(GBY[id])); }
   function genCard(id, cls, extra) {
@@ -934,7 +1041,7 @@
     var h = '';
     if (Q.phase === 'intro') {
       var st = stats();
-      h = '<div class="dpanel dintro"><h2>⚔ 名將對決</h2><p>你與電腦輪流從十六位三國名將中挑選五位，組成隊伍。<br>共五戰，先贏三戰者勝。每一戰換一種地形。</p>' +
+      h = '<div class="dpanel dintro"><h2>⚔ 名將對決</h2><p>你與電腦輪流從六十四位三國名將（魏、蜀、吳、群各十六位）中挑選五位，組成隊伍。<br>共五戰，先贏三戰者勝。每一戰換一種地形。</p>' +
         '<ul><li><b>陣型</b>：七種陣型互相剋制（鋒矢 › 鶴翼 › 長蛇 › 方圓 › 魚鱗 › 雁行 › 鋒矢），剋制對方傷害 +10%。</li>' +
         '<li><b>地形</b>：平原利騎兵、山地利弓兵、森林利火計、江河利江東武將、雪原拖慢全軍、城池利謀士與弓兵。</li>' +
         '<li><b>招式搭配</b>：每位武將有四招，每戰帶兩招。暈眩、灼燒、破甲、緩速可以和其他武將的招式「連攜」加倍傷害。</li>' +
@@ -946,7 +1053,8 @@
       h = '<div class="dpanel ddraft"><div class="dhead"><h3>選將　' + (my ? '<em>輪到你選</em>' : '<em class="cpu">電腦選擇中…</em>') + '</h3><span>' + (Q.first === 0 ? '你先手' : '電腦先手') + '・蛇形順序（' + Q.order.map(function (s, i) { return '<i class="' + (i === Q.turn ? 'on ' : '') + (s ? 'c' : 'p') + '">' + (s ? '電' : '你') + '</i>'; }).join('') + '）</span></div>' +
         '<div class="dteams"><div><b>我軍</b> ' + Q.mine.map(function (id) { return '<img src="' + ic(id) + '" title="' + GBY[id].name + '">'; }).join('') + '</div><div><b>電腦</b> ' + Q.cpu.map(function (id) { return '<img src="' + ic(id) + '" title="' + GBY[id].name + '">'; }).join('') + '</div></div>' +
         '<div class="dbonds">' + bondsHint(Q.mine) + '</div>' +
-        '<div class="dgrid">' + GENS.map(function (x) { var taken = Q.mine.indexOf(x.id) >= 0 ? 'mine' : Q.cpu.indexOf(x.id) >= 0 ? 'cpu' : ''; return genCard(x.id, (taken ? 'taken ' + taken : my ? 'can' : ''), taken ? '<div class="tk">' + (taken === 'mine' ? '我軍' : '電腦') + '</div>' : ''); }).join('') + '</div>' +
+        '<div class="dfilt">' + [['all', '全部'], ['wei', '魏'], ['shu', '蜀'], ['wu', '吳'], ['qun', '群']].map(function (f) { return '<button data-filt="' + f[0] + '" class="' + ((Q.filt || 'all') === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '<span>｜</span>' + [['all', '全兵種'], ['gen', '步將'], ['cav', '騎將'], ['bow', '弓將'], ['str', '謀士']].map(function (f) { return '<button data-tfilt="' + f[0] + '" class="' + ((Q.tfilt || 'all') === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '<label><input type="checkbox" data-hide="1"' + (Q.hideTaken ? ' checked' : '') + '> 隱藏已選</label></div>' +
+        '<div class="dgrid">' + GENS.filter(function (x) { var taken = Q.mine.indexOf(x.id) >= 0 || Q.cpu.indexOf(x.id) >= 0; return ((Q.filt || 'all') === 'all' || x.fac === Q.filt) && ((Q.tfilt || 'all') === 'all' || x.type === Q.tfilt) && !(Q.hideTaken && taken); }).map(function (x) { var taken = Q.mine.indexOf(x.id) >= 0 ? 'mine' : Q.cpu.indexOf(x.id) >= 0 ? 'cpu' : ''; return genCard(x.id, (taken ? 'taken ' + taken : my ? 'can' : ''), taken ? '<div class="tk">' + (taken === 'mine' ? '我軍' : '電腦') + '</div>' : ''); }).join('') + '</div>' +
         '<div class="dbtns"><button data-a="quit">放棄，回主選單</button></div></div>';
     } else if (Q.phase === 'prep') {
       var tk = Q.terrs[Q.round], T = TERR[tk];
@@ -988,7 +1096,10 @@
     var save = Q.ai; Q.ai = side; cpuPrep(); Q.ai = save;
   }
   function onClick(ev) {
+    var hb = ev.target.closest('input[data-hide]'); if (hb) { Q.hideTaken = hb.checked; ui(); return; }
     var b = ev.target.closest('button, .dcard.can'); if (!b) return;
+    if (b.dataset.filt) { Q.filt = b.dataset.filt; ui(); return; }
+    if (b.dataset.tfilt) { Q.tfilt = b.dataset.tfilt; ui(); return; }
     if (b.classList.contains('dcard')) { if (Q.phase === 'draft' && Q.order[Q.turn] === 0) takePick(b.dataset.g, 0); return; }
     var a = b.dataset.a;
     if (a === 'start' || a === 'again') return newMatch();

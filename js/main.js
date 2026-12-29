@@ -132,7 +132,7 @@
 
   function showTitle() {
     $('title').hidden = false; $('game').hidden = true;
-    var h = S.Duel ? '<div class="duel-entry"><button id="btn-duel">⚔ 名將對決</button><span>從十六位名將中挑五位，與電腦五戰三勝：陣型、地形、招式搭配</span></div>' : '';
+    var h = S.Duel ? '<div class="duel-entry"><button id="btn-duel">⚔ 名將對決</button><span>從六十四位名將中挑五位，與電腦五戰三勝：陣型、地形、招式搭配</span></div>' : '';
     h += '<div class="slots">';
     for (var i = 0; i < SLOTS; i++) {
       var d = S.loadSlot(i);
