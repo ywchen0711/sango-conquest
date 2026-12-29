@@ -331,7 +331,7 @@
   // 蛇形選將：玩家、電腦、電腦、玩家、玩家、電腦、電腦、玩家、玩家、電腦（先後手隨機）
   function newMatch() {
     Q.pool = GENS.map(function (x) { return x.id; });
-    Q.mine = []; Q.cpu = []; Q.score = [0, 0]; Q.round = 0; Q.log = [];
+    Q.mine = []; Q.cpu = []; Q.score = [0, 0]; Q.round = 0; Q.log = []; Q.facPlan = [];
     var first = Math.random() < .5 ? 0 : 1;
     var base = [0, 1, 1, 0, 0, 1, 1, 0, 0, 1];
     Q.order = base.map(function (s) { return first === 0 ? s : 1 - s; });
@@ -366,7 +366,7 @@
     (side === 0 ? Q.mine : Q.cpu).push(id);
     sfx('pick');
     Q.turn++;
-    if (Q.turn >= Q.order.length) { setupTeams(); Q.phase = 'prep'; }
+    if (Q.turn >= Q.order.length) { setupTeams(); Q.phase = 'prep'; prepView(); }
     ui(); cpuDraftSoon();
   }
   function setupTeams() {
@@ -427,7 +427,7 @@
       });
     });
     Q.units.forEach(function (u) { u.sp = spr(u.g); u.img = [S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 0, false), S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 1, false), S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 0, true), S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 1, true)]; u.hurt = [S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 0, false, '#a83a2a'), S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 0, true, '#a83a2a')]; });
-    buildField();
+    initFacs(); buildField();
   }
   function alive(s) { return Q.units.filter(function (u) { return u.side === s && u.hp > 0; }); }
   function foesOf(u) { return Q.units.filter(function (v) { return v.side !== u.side && v.hp > 0; }); }
@@ -455,6 +455,7 @@
     if (th && a !== t && !o.dot && a.hp > 0) a.hp = Math.max(1, a.hp - d * th);
     Q.nums.push({ x: t.x + rnd(-.2, .2), y: t.y - 1.3, v: d, t: 0, big: !!o.big, combo: !!o.combo, col: o.dot ? '#c8803a' : t.side === 0 ? '#e09078' : '#e8dcb8' });
     if (o.combo) Q.nums.push({ x: t.x, y: t.y - 1.9, txt: '連攜！', t: 0, col: '#d8b060' });
+    if (!o.dot && Q.facs && !o.fac) powderCheck(t.x, t.y, .2);
     if (!o.dot) { var dir = t.x > a.x ? 1 : -1; t.kx = (o.knock || .18) * dir; }
     if (t.hp <= 0) { t.hp = 0; t.dead = 1; Q.fx.push({ k: 'puff', x: t.x, y: t.y, t: 0, life: .6 }); sfx('die'); }
     return d;
@@ -709,6 +710,7 @@
         for (var c3 = 1; c3 < li.length; c3++) { var A = li[c3 - 1], B = li[c3], ax = px(A.x), ay = px(A.y) - 20, bx = px(B.x), by = px(B.y) - 20, n3 = Math.max(3, (Math.hypot(bx - ax, by - ay) / 10) | 0); for (var l3 = 0; l3 <= n3 * e; l3++) { var q3 = l3 / n3; var lx = ax + (bx - ax) * q3, ly = ay + (by - ay) * q3 + Math.sin(q3 * 3.14) * 10; g.fillStyle = '#2a241c'; g.fillRect(lx - 5, ly - 4, 10, 8); g.fillStyle = l3 % 2 ? '#6a6250' : '#9a8e70'; g.fillRect(lx - 4, ly - 3, 8, l3 % 2 ? 3 : 6); } }
         break;
       }
+      case 'lob': { var lx = px(f.x + (f.x2 - f.x) * k), ly = px(f.y + (f.y2 - f.y) * k) - 40 - Math.sin(k * Math.PI) * 140; g.fillStyle = '#2a241c'; g.fillRect(lx - 8, ly - 8, 16, 16); g.fillStyle = '#6a6458'; g.fillRect(lx - 6, ly - 6, 12, 12); g.fillStyle = '#7e786a'; g.fillRect(lx - 4, ly - 6, 6, 4); break; }
       case 'wave': { g.fillStyle = 'rgba(150,140,112,' + (.22 * (1 - k)) + ')'; var wx2 = f.side === 0 ? W * k : W * (1 - k); g.fillRect(wx2 - 50, 0, 100, Hh); break; }
     }
   }
@@ -754,7 +756,7 @@
   function cast(u, mvx) {
     var x = mvx.m, side = u.side, fs = foesOf(u), al = alliesOf(u), tk = Q.terrs[Q.round];
     var st = x.st === 'int' ? u.g.int : u.g.str;
-    var base = st * (x.pow || 1) * 1.3 * u.md.atk * buf(u, 'atk') * u.md.move * (x.t && x.t[tk] ? x.t[tk] : 1) * (x.tag === 'fire' ? u.md.fire : 1);
+    var base = st * (x.pow || 1) * 1.3 * u.md.atk * buf(u, 'atk') * facMod(side, 'atk') * (x.st === 'int' || x.tag === 'fire' ? facMod(side, 'magic') : 1) * u.md.move * (x.t && x.t[tk] ? x.t[tk] : 1) * (x.tag === 'fire' ? u.md.fire : 1);
     var o = { vs: x.vs, int: x.st === 'int', big: 1, drain: x.drain };
     u.say = { txt: x.name, t: 0 };
     u.mvAnim = .45; sfx('skill');
@@ -791,6 +793,7 @@
         if (!c) break;
         var dx = c.x - u.x, dy = c.y - u.y, n = Math.hypot(dx, dy) || 1, ex = u.x + dx / n * (x.len || 5), ey = u.y + dy / n * (x.len || 5);
         fs.forEach(function (v) { if (segDist(v, u.x, u.y, ex, ey) < .75) { hit(u, v, base, Object.assign({ knock: .45 }, o)); fx2(v); } });
+        for (var pk = 0; pk <= 4; pk++) powderCheck(u.x + (ex - u.x) * pk / 4, u.y + (ey - u.y) * pk / 4, .3);
         if (FX) fxPierce(u, ex, ey, x); u.lunge = .3; stop(.11, 8);
         break;
       }
@@ -799,12 +802,13 @@
         var bestP = c, bn = -1; fs.forEach(function (v) { var k = fs.filter(function (w) { return dist(v, w) <= (x.r || 2); }).length; if (k > bn) { bn = k; bestP = v; } });
         var px = bestP.x, py = bestP.y;
         fs.forEach(function (v) { if (Math.hypot(v.x - px, v.y - py) <= (x.r || 2)) { hit(u, v, base, o); fx2(v); } });
+        powderCheck(px, py, x.r || 2);
         if (FX) fxArea(u, px, py, x); stop(.09, 7);
         break;
       }
       case 'thunder': {
         var tg = fs.slice().sort(function () { return Math.random() - .5; }).slice(0, x.n || 3);
-        tg.forEach(function (v, i) { hit(u, v, base, o); fx2(v); if (FX) fxThunder(u, v, x, i); });
+        tg.forEach(function (v, i) { hit(u, v, base, o); fx2(v); powderCheck(v.x, v.y, 1); if (FX) fxThunder(u, v, x, i); });
         stop(.12, 10);
         break;
       }
@@ -826,10 +830,152 @@
   }
   function segDist(p, x1, y1, x2, y2) { var dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy || 1, k = clamp(((p.x - x1) * dx + (p.y - y1) * dy) / l, 0, 1); return Math.hypot(p.x - (x1 + dx * k), p.y - (y1 + dy * k)); }
 
+  // ════════════════ 戰場設施（每一戰隨機 3～5 個）════════════════
+  // cap：可佔領（附近我軍比敵軍多就慢慢搶過來）；其他為中立設施
+  var FAC = {
+    tower: { name: '箭樓', cap: 1, desc: '佔領後每 1.6 秒自動射擊附近的敵人' },
+    catapult: { name: '投石車', cap: 1, desc: '佔領後每 5 秒朝敵軍最密集處投石，範圍傷害並「暈眩」' },
+    granary: { name: '糧倉', cap: 1, desc: '佔領後，附近的我軍每秒回復兵力' },
+    drum: { name: '戰鼓', cap: 1, desc: '佔領後，全軍攻擊 +12%' },
+    banner: { name: '帥旗', cap: 1, desc: '佔領後，全軍招式冷卻 −12%' },
+    altar: { name: '祭壇', cap: 1, desc: '佔領後，智力類與火計類招式傷害 +20%' },
+    barricade: { name: '拒馬', desc: '擋路的木樁；騎將撞上會受傷' },
+    powder: { name: '火藥桶', desc: '被火計、火箭或落雷波及就爆炸，炸傷附近所有人並「灼燒」' },
+    well: { name: '水井', desc: '兩軍都能用：附近的人撲滅灼燒並慢慢回復' },
+    trap: { name: '陷坑', desc: '第一個踩到的人「暈眩」並受傷，之後就沒用了' },
+  };
+  var FAC_KEYS = Object.keys(FAC);
+  function rollFacs(tk) {
+    var n = 3 + ((Math.random() * 3) | 0), keys = FAC_KEYS.slice(), out = [];
+    if (tk !== 'river') keys = keys.filter(function (k) { return k !== 'none'; });
+    for (var i = 0; i < n; i++) {
+      var k = keys.splice((Math.random() * keys.length) | 0, 1)[0], f = FAC[k], tries = 0, x, y;
+      do {
+        x = f.cap || k === 'powder' ? rnd(12.5, 19.5) : rnd(8, 24); y = rnd(2.5, 15.5); tries++;
+      } while (tries < 60 && (out.some(function (o) { return Math.hypot(o.x - x, o.y - y) < 3.2; }) || (tk === 'river' && x > 14 && x < 18 && k !== 'barricade')));
+      out.push({ k: k, x: x, y: y });
+    }
+    // 有一定機率多一組拒馬
+    if (Math.random() < .4) out.push({ k: 'barricade', x: rnd(9, 23), y: rnd(3, 15) });
+    return out;
+  }
+  function prepView() { Q.units = []; Q.fx = []; Q.vfx = []; Q.parts = []; Q.nums = []; initFacs(); buildField(); }
+  function planFacs() { Q.facPlan = Q.facPlan || []; if (!Q.facPlan[Q.round]) Q.facPlan[Q.round] = rollFacs(Q.terrs[Q.round]); return Q.facPlan[Q.round]; }
+  function initFacs() {
+    Q.facs = planFacs().map(function (p) { return { k: p.k, x: p.x, y: p.y, ctrl: 0, owner: null, t: rnd(0, 1), used: 0, hp: 1 }; });
+    Q.later = [];
+  }
+  function facOwn(side, k) { return (Q.facs || []).some(function (f) { return f.k === k && f.owner === side; }); }
+  function facMod(side, what) {
+    if (!Q.facs) return 1;
+    if (what === 'atk') return facOwn(side, 'drum') ? 1.12 : 1;
+    if (what === 'cd') return facOwn(side, 'banner') ? .88 : 1;
+    if (what === 'magic') return facOwn(side, 'altar') ? 1.2 : 1;
+    return 1;
+  }
+  function facSrc(f, side) { return { x: f.x, y: f.y, side: side, dmg: 0, hp: 1e9, max: 1e9, g: { int: 70, name: FAC[f.k].name }, md: { fire: 1 }, buf: [] }; }
+  function later(t, fn) { Q.later.push({ t: t, fn: fn }); }
+  function facStep(dt) {
+    if (!Q.facs) return;
+    Q.later = Q.later.filter(function (l) { if ((l.t -= dt) <= 0) { l.fn(); return false; } return true; });
+    Q.facs.forEach(function (f) {
+      if (f.used) return;
+      var F = FAC[f.k];
+      if (F.cap) {
+        var n0 = 0, n1 = 0; Q.units.forEach(function (u) { if (u.hp > 0 && Math.hypot(u.x - f.x, u.y - f.y) < 1.9) { if (u.side === 0) n0++; else n1++; } });
+        var was = f.owner;
+        f.ctrl = clamp(f.ctrl + (n0 - n1) * dt * .45, -1, 1);
+        f.owner = f.ctrl > .6 ? 0 : f.ctrl < -.6 ? 1 : (f.owner === 0 && f.ctrl > 0) || (f.owner === 1 && f.ctrl < 0) ? f.owner : null;
+        if (f.owner !== was && f.owner != null) Q.nums.push({ x: f.x, y: f.y - 2.2, txt: (f.owner === 0 ? '我軍' : '敵軍') + '佔領' + F.name, t: 0, col: f.owner === 0 ? '#9ab8d0' : '#d8a088' });
+        if (f.owner == null) return;
+        var foes = Q.units.filter(function (u) { return u.hp > 0 && u.side !== f.owner; });
+        f.t -= dt;
+        if (f.k === 'tower' && f.t <= 0) {
+          var tg = null, bd = 6.5; foes.forEach(function (u) { var d = Math.hypot(u.x - f.x, u.y - f.y); if (d < bd) { bd = d; tg = u; } });
+          if (tg) { f.t = 1.6; hit(facSrc(f, f.owner), tg, 150, { knock: .1 }); if (!Du.noFx) Q.fx.push({ k: 'shot', x: f.x, y: f.y - 1.2, x2: tg.x, y2: tg.y, t: 0, life: .25 }); } else f.t = .3;
+        }
+        if (f.k === 'catapult' && f.t <= 0) {
+          var best = null, bn = 0; foes.forEach(function (u) { var c = foes.filter(function (w) { return Math.hypot(w.x - u.x, w.y - u.y) < 1.6; }).length; if (c > bn) { bn = c; best = u; } });
+          if (best) {
+            f.t = 5; var tx = best.x, ty = best.y, ow = f.owner;
+            if (!Du.noFx) { V({ k: 'lob', x: f.x, y: f.y, x2: tx, y2: ty, life: .7 }); V({ k: 'zone', x: tx, y: ty, r: 1.5, col: '#8a6a4a', life: .8 }); }
+            later(.7, function () {
+              Q.units.forEach(function (u) { if (u.hp > 0 && u.side !== ow && Math.hypot(u.x - tx, u.y - ty) < 1.5) { hit(facSrc(f, ow), u, 230, { knock: .4 }); applyFx(u, { stun: .7 }); } });
+              if (!Du.noFx) { V({ k: 'shock', x: tx, y: ty, r: 1.6, col: '#8a7a5a', life: .4 }); V({ k: 'crack', x: tx, y: ty, life: 1.4, seed: Math.random() * 1e4, big: 1 }); dust(tx, ty, 20, 2); }
+              powderCheck(tx, ty, 1.5); stop(.06, 7);
+            });
+          } else f.t = .5;
+        }
+        if (f.k === 'granary') Q.units.forEach(function (u) { if (u.hp > 0 && u.side === f.owner && Math.hypot(u.x - f.x, u.y - f.y) < 2.6) { u.hp = Math.min(u.max, u.hp + u.max * .012 * dt); if (Math.random() < dt * 2 && !Du.noFx) motes(u.x, u.y, 1, '#8aa878', .4); } });
+        return;
+      }
+      if (f.k === 'powder' && Q.units.some(function (u) { return u.hp > 0 && stA(u, 'burn') && Math.hypot(u.x - f.x, u.y - f.y) < 1.3; })) powderCheck(f.x, f.y, 0);
+      if (f.k === 'well') Q.units.forEach(function (u) { if (u.hp > 0 && Math.hypot(u.x - f.x, u.y - f.y) < 1.8) { u.st.burn = 0; u.hp = Math.min(u.max, u.hp + u.max * .008 * dt); } });
+      if (f.k === 'trap') { var v = Q.units.filter(function (u) { return u.hp > 0 && Math.hypot(u.x - f.x, u.y - f.y) < .7; })[0]; if (v) { f.used = 1; f.sprung = 1; hit(facSrc(f, 1 - v.side), v, 220, { knock: 0 }); applyFx(v, { stun: 2 }); if (!Du.noFx) { V({ k: 'shock', x: f.x, y: f.y, r: 1, col: '#6a5a40', life: .4 }); dust(f.x, f.y, 14, 1.4); } Q.nums.push({ x: f.x, y: f.y - 2.2, txt: '陷坑！', t: 0, col: '#c8a870' }); } }
+      if (f.k === 'barricade') Q.units.forEach(function (u) { if (u.hp > 0 && u.g.type === 'cav' && Math.hypot(u.x - f.x, u.y - f.y) < 1.1) u.hp = Math.max(1, u.hp - u.max * .03 * dt); });
+    });
+  }
+  // 火計、火箭、落雷碰到火藥桶就爆炸
+  function powderCheck(x0, y0, r) {
+    (Q.facs || []).forEach(function (f) {
+      if (f.k !== 'powder' || f.used || Math.hypot(f.x - x0, f.y - y0) > r + .8) return;
+      f.used = 1;
+      later(.25, function () {
+        Q.units.forEach(function (u) { if (u.hp > 0 && Math.hypot(u.x - f.x, u.y - f.y) < 2.6) { var s = facSrc(f, -1); hit(s, u, 300, { knock: .6, fac: 1 }); applyFx(u, { burn: 4 }, s); } });
+        if (!Du.noFx) { V({ k: 'flames', x: f.x, y: f.y, r: 2.4, life: 1.2, seed: Math.random() * 1e4 }); V({ k: 'shock', x: f.x, y: f.y, r: 2.8, col: '#b8683a', life: .5, w: 14 }); V({ k: 'burst', x: f.x, y: f.y, col: '#c07a3a', life: .4, n: 14, len: 70 }); sparks(f.x, f.y, 30, '#c07a3a', 1.8); }
+        Q.nums.push({ x: f.x, y: f.y - 2.4, txt: '火藥爆炸！', t: 0, col: '#d8a060', big: 1 }); stop(.15, 16);
+      });
+    });
+  }
+  // 拒馬、建築擋路：把人推開
+  function facCollide(u) {
+    (Q.facs || []).forEach(function (f) {
+      if (f.k === 'trap' || f.k === 'drum' || f.k === 'banner') return;
+      var R = f.k === 'barricade' ? 1 : f.k === 'well' ? .6 : .75, dx = u.x - f.x, dy = u.y - f.y, d = Math.hypot(dx, dy) || .01;
+      if (d < R) { u.x = f.x + dx / d * R; u.y = f.y + dy / d * R; }
+    });
+  }
+  // 沒有敵人在附近時，去搶附近的設施
+  function facGoal(u) {
+    if (!Q.facs || u.range > 2 && Math.random() < .5) return null;
+    var best = null, bd = 4.5; Q.facs.forEach(function (f) { if (!FAC[f.k].cap || f.owner === u.side) return; var d = Math.hypot(u.x - f.x, u.y - f.y); if (d < bd) { bd = d; best = f; } });
+    return best;
+  }
+  // ─── 畫設施 ───
+  function drawFac(f) {
+    var X = px(f.x), Y = px(f.y), own = f.owner, oc = own === 0 ? '#7a9ab8' : own === 1 ? '#b87a64' : '#8a826e';
+    function R(x, y, w, h, c) { g.fillStyle = c; g.fillRect(X + x, Y + y, w, h); }
+    g.save();
+    if (f.k !== 'trap') { g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(X, Y, 22, 7, 0, 0, 6.283); g.fill(); }
+    if (FAC[f.k].cap) {
+      g.strokeStyle = 'rgba(20,16,12,.5)'; g.lineWidth = 4; g.beginPath(); g.ellipse(X, Y, px(1.9), px(1.9) * FL, 0, 0, 6.283); g.stroke();
+      g.strokeStyle = oc; g.lineWidth = 2; g.setLineDash([6, 5]); g.beginPath(); g.ellipse(X, Y, px(1.9), px(1.9) * FL, 0, 0, 6.283); g.stroke(); g.setLineDash([]);
+      if (Math.abs(f.ctrl) > .02) { g.strokeStyle = f.ctrl > 0 ? '#9ab8d0' : '#d8a088'; g.lineWidth = 4; g.beginPath(); g.ellipse(X, Y, px(1.9), px(1.9) * FL, 0, -1.571, -1.571 + Math.abs(f.ctrl) * 6.283 * (f.ctrl > 0 ? 1 : -1), f.ctrl < 0); g.stroke(); }
+    }
+    var W1 = '#6a4a30', W2 = '#8a6a44', W3 = '#4a3422', ST = '#7a746a', ST2 = '#5e5a52';
+    switch (f.k) {
+      case 'tower': R(-14, -60, 4, 60, W3); R(10, -60, 4, 60, W3); R(-12, -40, 24, 3, W1); R(-12, -22, 24, 3, W1); R(-18, -66, 36, 8, W2); R(-18, -66, 36, 2, W1); R(-20, -84, 40, 6, '#5a4632'); R(-14, -90, 28, 6, '#6a5238'); R(-2, -98, 4, 8, W3); R(-8, -74, 16, 8, '#2a2018'); if (own != null) R(2, -110, 12, 8, oc); break;
+      case 'catapult': R(-22, -10, 44, 6, W1); R(-18, -6, 8, 8, '#3a2a1c'); R(10, -6, 8, 8, '#3a2a1c'); R(-6, -30, 6, 20, W3); R(4, -30, 6, 20, W3); g.save(); g.translate(X + 2, Y - 28); g.rotate(-.8 + Math.max(0, f.t - 4.4) * 1.5); g.fillStyle = W2; g.fillRect(-26, -3, 40, 5); g.fillStyle = '#5a5248'; g.fillRect(-32, -7, 10, 10); g.restore(); break;
+      case 'granary': R(-20, -26, 40, 26, '#8a7452'); R(-20, -26, 40, 3, '#6a5638'); R(-6, -16, 12, 16, '#3a2a1c'); g.fillStyle = '#a89058'; g.beginPath(); g.moveTo(X - 26, Y - 24); g.lineTo(X, Y - 48); g.lineTo(X + 26, Y - 24); g.fill(); g.fillStyle = '#8a7444'; for (var i = 0; i < 5; i++) g.fillRect(X - 20 + i * 9, Y - 30 + Math.abs(i - 2) * 3, 2, 6); break;
+      case 'drum': R(-4, -8, 3, 8, W3); R(2, -8, 3, 8, W3); R(-16, -36, 32, 28, '#7a3a2a'); R(-16, -36, 32, 4, '#c8b890'); R(-16, -12, 32, 4, '#c8b890'); R(-18, -26, 36, 3, '#c8a858'); R(-2, -30, 4, 4, '#c8a858'); R(18, -44, 3, 18, W2); break;
+      case 'banner': R(-2, -84, 4, 84, W3); g.fillStyle = own == null ? '#7a7260' : oc; g.beginPath(); var wv = Math.sin(Q.t * 4) * 3; g.moveTo(X + 2, Y - 82); g.lineTo(X + 34, Y - 78 + wv); g.lineTo(X + 32, Y - 56 + wv); g.lineTo(X + 2, Y - 58); g.fill(); g.fillStyle = '#e0d4b0'; g.font = 'bold 14px "Noto Serif TC", serif'; g.textAlign = 'center'; g.fillText(own === 0 ? '我' : own === 1 ? '敵' : '帥', X + 17, Y - 64 + wv); R(-6, -4, 12, 4, ST2); break;
+      case 'altar': R(-22, -8, 44, 8, ST2); R(-18, -14, 36, 6, ST); R(-10, -28, 20, 14, '#6a6458'); R(-6, -32, 12, 4, '#8a5a3a'); for (var s = 0; s < 3; s++) { g.fillStyle = 'rgba(120,112,100,.5)'; g.fillRect(X - 3 + Math.sin(Q.t * 2 + s) * 3, Y - 40 - s * 8 - (Q.t * 10 % 8), 3, 5); } break;
+      case 'barricade': for (var b = -1; b <= 1; b++) { g.save(); g.translate(X + b * 14, Y - 12); g.rotate(.6); g.fillStyle = W1; g.fillRect(-2, -18, 4, 30); g.fillStyle = '#c8b890'; g.fillRect(-2, -18, 4, 4); g.restore(); g.save(); g.translate(X + b * 14, Y - 12); g.rotate(-.6); g.fillStyle = W2; g.fillRect(-2, -18, 4, 30); g.fillStyle = '#c8b890'; g.fillRect(-2, -18, 4, 4); g.restore(); } R(-24, -10, 48, 4, W3); break;
+      case 'powder': if (f.used) { R(-14, -4, 28, 4, '#2a2420'); break; } [[-12, 0], [8, 0], [-2, -16]].forEach(function (p) { R(p[0] - 7, p[1] - 16, 14, 16, '#6a4a2a'); R(p[0] - 7, p[1] - 13, 14, 2, '#3a2a1c'); R(p[0] - 7, p[1] - 5, 14, 2, '#3a2a1c'); R(p[0] - 3, p[1] - 11, 6, 4, '#8a3a2a'); }); break;
+      case 'well': R(-18, -16, 36, 16, ST); R(-18, -16, 36, 3, '#8a847a'); R(-14, -14, 28, 6, '#4e6a72'); R(-16, -44, 3, 28, W3); R(13, -44, 3, 28, W3); R(-18, -48, 36, 5, W1); R(-1, -43, 2, 18, '#8a7a5a'); break;
+      case 'trap': g.globalAlpha = f.sprung ? .9 : .35; g.fillStyle = f.sprung ? '#2a221a' : '#5a5038'; g.beginPath(); g.ellipse(X, Y, 18, 7, 0, 0, 6.283); g.fill(); if (f.sprung) { g.fillStyle = '#6a5a40'; for (var q = 0; q < 5; q++) g.fillRect(X - 12 + q * 6, Y - 6, 2, 6); } g.globalAlpha = 1; break;
+    }
+    if (f.k !== 'trap' || f.sprung) {
+      g.font = '11px "Noto Serif TC", serif'; g.textAlign = 'center'; g.fillStyle = 'rgba(16,12,8,.75)'; g.fillText(FAC[f.k].name, X + 1, Y + 17); g.fillStyle = own == null ? '#c8bca0' : own === 0 ? '#a8c4dc' : '#e0aa94'; g.fillText(FAC[f.k].name, X, Y + 16);
+    }
+    g.restore();
+  }
+
   // ════════════════ 戰鬥：每一格時間 ════════════════
   function inWater(u) { return TERR[Q.terrs[Q.round]].water && u.x > 14.5 && u.x < 17.5; }
   function step(dt) {
     Q.t += dt;
+    facStep(dt);
     var us = Q.units;
     us.forEach(function (u) {
       if (u.hp <= 0) { u.dead += dt; return; }
@@ -846,7 +992,7 @@
       }
       if (stA(u, 'stun')) return;
       // 招式冷卻
-      var cdm = u.md.cd * (wind(u.side) ? .6 : 1);
+      var cdm = u.md.cd * (wind(u.side) ? .6 : 1) * facMod(u.side, 'cd');
       u.moves.forEach(function (m) { m.t -= dt / cdm; });
       var ready = u.moves.filter(function (m) { return m.t <= 0 && castable(u, m.m); })[0];
       if (ready) { cast(u, ready); ready.t = ready.m.cd; return; }
@@ -855,6 +1001,10 @@
       var cand = conf ? alliesOf(u).filter(function (v) { return v !== u; }) : foesOf(u);
       if (!cand.length) cand = foesOf(u);
       if (!cand.length) return;
+      if (!conf && !(u.taunt && u.taunt.hp > 0)) {
+        var nf = nearest(u, cand), gf = nf && dist(u, nf) > 5.5 ? facGoal(u) : null;
+        if (gf) { var fd = Math.hypot(gf.x - u.x, gf.y - u.y); if (fd > .9) { var fsp = u.spd * buf(u, 'spd') * (stA(u, 'slow') ? .6 : 1) * (inWater(u) ? .6 : 1); u.x += (gf.x - u.x) / fd * fsp * dt; u.y += (gf.y - u.y) / fd * fsp * dt; u.anim += dt * fsp; u.face = gf.x > u.x ? 1 : -1; } return; }
+      }
       var t = !conf && u.taunt && u.taunt.hp > 0 ? u.taunt : (u.target && u.target.hp > 0 && cand.indexOf(u.target) >= 0 && dist(u, u.target) < u.range + 3 ? u.target : nearest(u, cand));
       u.target = t;
       var d = dist(u, t);
@@ -866,7 +1016,7 @@
         u.atkT -= dt * buf(u, 'spd');
         if (u.atkT <= 0) {
           u.atkT = u.aCd;
-          var ranged = u.range > 2, amt = (u.g.type === 'str' ? u.g.int * .54 : u.g.str) * 1.25 * u.md.atk * buf(u, 'atk') * (ranged ? u.md.ranged : 1);
+          var ranged = u.range > 2, amt = (u.g.type === 'str' ? u.g.int * .54 : u.g.str) * 1.25 * u.md.atk * buf(u, 'atk') * (ranged ? u.md.ranged : 1) * facMod(u.side, 'atk');
           if (ranged) Q.fx.push({ k: u.g.type === 'str' ? 'orb' : 'shot', x: u.x, y: u.y, x2: t.x, y2: t.y, t: 0, life: .22 });
           else u.lunge = .16;
           var crit = Math.random() < u.g.agi / 900;
@@ -881,7 +1031,7 @@
       var a = us[i], b = us[j]; if (a.hp <= 0 || b.hp <= 0) continue;
       var dx = b.x - a.x, dy = b.y - a.y, dd = Math.hypot(dx, dy) || .01; if (dd < .8) { var p = (.8 - dd) / 2; a.x -= dx / dd * p; a.y -= dy / dd * p; b.x += dx / dd * p; b.y += dy / dd * p; }
     }
-    us.forEach(function (u) { u.x = clamp(u.x, .6, FW - .6); u.y = clamp(u.y, 1.2, FH - .4); });
+    us.forEach(function (u) { if (u.hp > 0) facCollide(u); u.x = clamp(u.x, .6, FW - .6); u.y = clamp(u.y, 1.2, FH - .4); });
     // 勝負
     var A = alive(0).length, B = alive(1).length;
     if (!A || !B || Q.t > 90) {
@@ -932,7 +1082,11 @@
     if (Q.dim > 0) { g.fillStyle = 'rgba(12,10,8,' + Math.min(.45, Q.dim) + ')'; g.fillRect(-20, -20, W + 40, Hh + 40); Q.dim -= dt * .9; }
     layer(function () { drawVfx(dt, true); }, .6);
     var us = Q.units.slice().sort(function (a, b) { return (a.hp > 0) - (b.hp > 0) || a.y - b.y; });
+    var fq = (Q.facs || []).slice().sort(function (a, b) { return a.y - b.y; }), fi = 0;
+    (Q.facs || []).forEach(function (f) { if (f.k === 'trap') drawFac(f); });
+    function facsTo(y) { while (fi < fq.length && fq[fi].y <= y) { if (fq[fi].k !== 'trap') drawFac(fq[fi]); fi++; } }
     us.forEach(function (u) {
+      if (u.hp > 0) facsTo(u.y);
       var sx = px(u.x), sy = px(u.y), sc = 3;
       // 影子
       g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(sx, sy, 15, 5, 0, 0, Math.PI * 2); g.fill();
@@ -960,6 +1114,7 @@
         if (stA(u, 'burn')) { g.fillStyle = 'rgba(200,110,50,.7)'; for (var b = 0; b < 3; b++) g.fillRect(sx - 10 + Math.random() * 20, sy - 20 - Math.random() * 30, 3, 4); }
       }
     });
+    facsTo(1e9);
     layer(function () { drawVfx(dt, false); drawParts(dt); }, .65);
     // 特效
     Q.fx = Q.fx.filter(function (f) {
@@ -1060,6 +1215,7 @@
       var tk = Q.terrs[Q.round], T = TERR[tk];
       h = '<div class="dpanel dprep"><div class="dhead"><h3>第 ' + (Q.round + 1) + ' 戰　<em>' + T.name + '</em>　比分 ' + Q.score[0] + ' : ' + Q.score[1] + '</h3><span>' + T.desc + '</span></div>' +
         '<div class="dterrs">' + Q.terrs.map(function (k, i) { var lg = Q.log[i]; return '<i class="' + (i === Q.round ? 'on' : '') + (lg ? (lg.w === 0 ? ' w' : ' l') : '') + '">' + (i + 1) + '・' + TERR[k].name + (lg ? (lg.w === 0 ? ' 勝' : ' 敗') : '') + '</i>'; }).join('') + '</div>' +
+        '<div class="dfacs"><b>本戰設施</b> ' + planFacs().map(function (p) { return '<i title="' + esc(FAC[p.k].desc) + '">' + FAC[p.k].name + '<small>' + FAC[p.k].desc + '</small></i>'; }).join('') + '</div>' +
         '<div class="dforms">' + FORM_KEYS.map(function (k) { var F = FORMS[k], ok = formOK(Q.my, k); return '<button data-form="' + k + '" class="' + (Q.my.form === k ? 'on' : '') + (ok ? '' : ' dis') + '" title="' + esc(F.desc + (F.beats ? '；剋制 ' + FORMS[F.beats].name : '')) + '">' + F.name + '</button>'; }).join('') + '</div>' +
         '<p class="dfdesc">' + FORMS[Q.my.form].desc + (FORMS[Q.my.form].beats ? '　剋制：' + FORMS[FORMS[Q.my.form].beats].name : '') + (Q.lastMyForm ? '　（電腦可能會針對你上一戰的「' + FORMS[Q.lastMyForm].name + '」）' : '') + '</p>' +
         '<div class="dlayout">' + formSvg(Q.my) + '<div class="dlist">' + Q.my.team.map(function (m, i) {
@@ -1119,13 +1275,13 @@
     }
     if (a === 'spd') { Q.speed = Q.speed === 1 ? 2 : Q.speed === 2 ? 4 : 1; ui(); return; }
     if (a === 'skip') { var guard = 0; Du.noFx = true; while (Q.phase === 'battle' && guard++ < 20000) step(.05); Du.noFx = false; Q.vfx = []; Q.parts = []; Q.dim = 0; return; }
-    if (a === 'next') { Q.round++; Q.phase = 'prep'; Q.units = []; buildField(); ui(); return; }
+    if (a === 'next') { Q.round++; Q.phase = 'prep'; prepView(); ui(); return; }
   }
 
   // ════════════════ 測試用：整場自動模擬（不畫圖）════════════════
   Du.simMatch = function (myIds, aiIds, opt) {
     opt = opt || {}; Du.noFx = true;
-    Q.pool = []; Q.mine = myIds.slice(); Q.cpu = aiIds.slice(); Q.score = [0, 0]; Q.round = 0; Q.log = [];
+    Q.pool = []; Q.mine = myIds.slice(); Q.cpu = aiIds.slice(); Q.score = [0, 0]; Q.round = 0; Q.log = []; Q.facPlan = [];
     Q.terrs = opt.terrs || ['plain', 'hill', 'forest', 'river', 'snow'];
     setupTeams();
     while (Q.score[0] < 3 && Q.score[1] < 3) {

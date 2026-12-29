@@ -390,3 +390,6 @@ p.trait { color: #d8b870; margin: 4px 0; }
 .dfilt span { color: #5a4a34; margin: 0 4px; }
 .dfilt label { margin-left: 10px; color: var(--muted); cursor: pointer; }
 .dgrid { max-height: 52vh; overflow: auto; padding-right: 4px; }
+.dfacs { font-size: 13px; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 4px; align-items: baseline; }
+.dfacs i { font-style: normal; padding: 2px 8px; border: 1px solid #5a4a34; background: #2a2218; color: #e0c880; }
+.dfacs i small { color: #a89878; margin-left: 6px; }
