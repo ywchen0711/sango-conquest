@@ -99,6 +99,25 @@
   mv('yinren', { name: '隱忍', kind: 'heal', cd: 14, pow: .2, desc: '我軍兵力最低的三人回復 20%' });
   mv('qimou', { name: '奇謀', kind: 'confuse', cd: 14, r: 2.6, dur: 3, desc: '範圍內敵人「混亂」3 秒' });
 
+  // 招式強化：冷卻加倍，但威力、持續時間、增益幅度都變強；說明文字裡的數字跟著改
+  var CD_X = 2, POW_X = 1.75, HEAL_X = 1.6, DUR_X = 1.4, BUF_X = 1.6, SHD_X = 1.7;
+  Object.keys(MV).forEach(function (id) {
+    var x = MV[id];
+    x.cd *= CD_X;
+    if (x.pow) x.pow *= (x.kind === 'heal' || x.kind === 'selfheal') ? HEAL_X : POW_X;
+    if (x.dur) x.dur = Math.round(x.dur * DUR_X * 10) / 10;
+    if (x.shield) x.shield *= SHD_X;
+    if (x.guard) x.guard *= DUR_X;
+    for (var k in (x.fx || {})) x.fx[k] = Math.round(x.fx[k] * DUR_X * 10) / 10;
+    for (var b in (x.buff || {})) x.buff[b] = b === 'thorns' ? x.buff[b] * 1.4 : 1 + (x.buff[b] - 1) * BUF_X;
+    x.desc = x.desc
+      .replace(/(\d+(?:\.\d+)?) 秒/g, function (m, n) { return (Math.round(n * DUR_X * 10) / 10) + ' 秒'; })
+      .replace(/([+−])(\d+)%/g, function (m, sg, n) { return sg + Math.round(n * BUF_X) + '%'; })
+      .replace(/回復 (\d+)%/g, function (m, n) { return '回復 ' + Math.round(n * HEAL_X) + '%'; })
+      .replace(/反彈 (\d+)%/g, function (m, n) { return '反彈 ' + Math.round(n * 1.4) + '%'; });
+    x.desc += '；威力加強';
+  });
+
   // ════════════════ 十六名將 ════════════════
   // 兵種：gen 步將（近戰）、cav 騎將（近戰、快）、bow 弓將（遠程）、str 謀士（遠程、智力）
   var GENS = [
@@ -295,7 +314,7 @@
           g: x, side: s, slot: i, x: fx, y: fy, hx: fx, hy: fy, hp: hp, max: hp, md: md, ty: ty,
           range: ty.range * (x.type === 'bow' || x.type === 'str' ? md.range : 1),
           spd: (1.5 + x.agi / 70 + ty.spd) * md.spd, aCd: 1.3 - x.agi / 500, atkT: rnd(0, .6),
-          moves: m.load.map(function (id) { return { m: MV[id], t: MV[id].cd * rnd(.35, .6) }; }),
+          moves: m.load.map(function (id) { return { m: MV[id], t: MV[id].cd * rnd(.12, .28) }; }),
           st: {}, buf: [], shield: 0, target: null, face: s === 0 ? 1 : -1, anim: 0, lunge: 0, flash: 0, dmg: 0, dead: 0, mvAnim: 0,
           img: null,
         });
@@ -363,7 +382,7 @@
     var col = qcol(u, x), big = x.cd >= 13;
     V({ k: 'circle', x: u.x, y: u.y, r: big ? 2 : 1.5, col: col, life: big ? 1.1 : .8 });
     motes(u.x, u.y, big ? 22 : 12, col, 1.1);
-    if (big) Q.dim = Math.max(Q.dim || 0, .45);
+    if (big) Q.dim = Math.max(Q.dim || 0, .3);
   }
   function fxStrike(u, c, x) {
     var col = qcol(u, x);
@@ -586,6 +605,13 @@
       case 'wave': { g.fillStyle = 'rgba(150,140,112,' + (.22 * (1 - k)) + ')'; var wx2 = f.side === 0 ? W * k : W * (1 - k); g.fillRect(wx2 - 50, 0, 100, Hh); break; }
     }
   }
+  var fxCv = null, fxG = null;
+  function layer(fn, op) {
+    if (!fxCv) { fxCv = document.createElement('canvas'); fxCv.width = W; fxCv.height = Hh; fxG = fxCv.getContext('2d'); }
+    var main = g; g = fxG; g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, Hh);
+    try { fn(); } finally { g = main; }
+    g.save(); g.globalAlpha = op; g.drawImage(fxCv, 0, 0); g.restore();
+  }
   function drawParts(dt) {
     Q.parts = Q.parts.filter(function (p) {
       p.t += dt; if (p.t >= p.life) return false;
@@ -797,7 +823,7 @@
     if (Q.shake > .2) g.translate(rnd(-1, 1) * Q.shake, rnd(-1, 1) * Q.shake * .7);
     g.drawImage(field, 0, 0);
     if (Q.dim > 0) { g.fillStyle = 'rgba(12,10,8,' + Math.min(.45, Q.dim) + ')'; g.fillRect(-20, -20, W + 40, Hh + 40); Q.dim -= dt * .9; }
-    drawVfx(dt, true);
+    layer(function () { drawVfx(dt, true); }, .6);
     var us = Q.units.slice().sort(function (a, b) { return (a.hp > 0) - (b.hp > 0) || a.y - b.y; });
     us.forEach(function (u) {
       var sx = px(u.x), sy = px(u.y), sc = 3;
@@ -827,7 +853,7 @@
         if (stA(u, 'burn')) { g.fillStyle = 'rgba(200,110,50,.7)'; for (var b = 0; b < 3; b++) g.fillRect(sx - 10 + Math.random() * 20, sy - 20 - Math.random() * 30, 3, 4); }
       }
     });
-    drawVfx(dt, false); drawParts(dt);
+    layer(function () { drawVfx(dt, false); drawParts(dt); }, .65);
     // 特效
     Q.fx = Q.fx.filter(function (f) {
       f.t += dt; var k = f.t / f.life; if (k >= 1) return false;
