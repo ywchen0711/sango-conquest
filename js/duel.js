@@ -178,7 +178,7 @@
   // ════════════════ 狀態 ════════════════
   var Q = {
     open: false, phase: 'intro', pool: [], mine: [], cpu: [], turn: 0, order: [], round: 0, score: [0, 0], terrs: [],
-    my: null, ai: null, units: [], fx: [], nums: [], banner: null, freeze: 0, shake: 0, t: 0, speed: 1, log: [], result: null,
+    my: null, ai: null, units: [], fx: [], vfx: [], parts: [], nums: [], banner: null, freeze: 0, shake: 0, t: 0, speed: 1, log: [], result: null,
   };
   var cv, g, W = 960, Hh = 540, TS = 30, FW = 32, FH = 18;
 
@@ -284,7 +284,7 @@
     return md;
   }
   function makeUnits() {
-    Q.units = []; Q.fx = []; Q.nums = []; Q.t = 0; Q.freeze = 0; Q.shake = 0;
+    Q.units = []; Q.fx = []; Q.nums = []; Q.vfx = []; Q.parts = []; Q.dim = 0; Q.t = 0; Q.freeze = 0; Q.shake = 0;
     [Q.my, Q.ai].forEach(function (side, s) {
       var foe = s === 0 ? Q.ai : Q.my, F = FORMS[side.form];
       side.team.forEach(function (m, i) {
@@ -344,6 +344,262 @@
   }
   function stop(sec, amp) { Q.freeze = Math.max(Q.freeze, sec); Q.shake = Math.max(Q.shake, amp); }
 
+  // ════════════════ 絕招特效（靈氣陣、劍氣、範圍）════════════════
+  // Q.vfx：一個個特效（可延遲 delay 秒出現）；Q.parts：小粒子。顏色一律壓低彩度，不用發光白。
+  var FL = .45;
+  function mix(a, b, k) { var p = function (h, i) { return parseInt(h.substr(1 + i * 2, 2), 16); }; var o = '#'; for (var i = 0; i < 3; i++) { var v = Math.round(p(a, i) * (1 - k) + p(b, i) * k); o += (v < 16 ? '0' : '') + v.toString(16); } return o; }
+  function qcol(u, x) {
+    if (x && x.tag === 'fire') return '#c0703a';
+    if (x && (x.kind === 'heal' || x.kind === 'selfheal')) return '#8aa878';
+    if (x && x.st === 'int') return '#9088b8';
+    return mix(u.g.col, '#c8b48a', .55);
+  }
+  function V(o) { o.t = 0; o.delay = o.delay || 0; Q.vfx.push(o); return o; }
+  function P(x, y, z, vx, vy, vz, col, life, s, sh, gr) { if (Q.parts.length < 1400) Q.parts.push({ x: x, y: y, z: z, vx: vx, vy: vy, vz: vz, col: col, life: life, t: 0, s: s || 3, sh: sh, gr: gr == null ? 0 : gr }); }
+  function motes(x, y, n, col, r, up) { for (var i = 0; i < n; i++) { var a = rnd(0, 6.28), rr = rnd(0, r || .8); P(x + Math.cos(a) * rr, y + Math.sin(a) * rr * .5, rnd(0, 10), 0, 0, rnd(40, 90) * (up || 1), col, rnd(.5, 1), 3); } }
+  function sparks(x, y, n, col, sp) { for (var i = 0; i < n; i++) { var a = rnd(0, 6.28), v = rnd(2, 6) * (sp || 1); P(x, y, 22, Math.cos(a) * v, Math.sin(a) * v * .5, rnd(20, 120), col, rnd(.25, .5), 2, 'streak', 260); } }
+  function dust(x, y, n, sp) { for (var i = 0; i < n; i++) { var a = rnd(0, 6.28), v = rnd(.5, 2.5) * (sp || 1); P(x, y, 2, Math.cos(a) * v, Math.sin(a) * v * .5, rnd(5, 30), pick(['#8a8068', '#7a705a', '#968c72']), rnd(.4, .8), 4); } }
+  function castFx(u, x) {
+    var col = qcol(u, x), big = x.cd >= 13;
+    V({ k: 'circle', x: u.x, y: u.y, r: big ? 2 : 1.5, col: col, life: big ? 1.1 : .8 });
+    motes(u.x, u.y, big ? 22 : 12, col, 1.1);
+    if (big) Q.dim = Math.max(Q.dim || 0, .45);
+  }
+  function fxStrike(u, c, x) {
+    var col = qcol(u, x);
+    V({ k: 'qi', x: u.x, y: u.y, x2: c.x, y2: c.y, col: col, life: .3 });
+    V({ k: 'xslash', x: c.x, y: c.y, col: col, life: .6, delay: .16, rot: rnd(-.3, .3) });
+    V({ k: 'shock', x: c.x, y: c.y, r: 1.2, col: col, life: .4, delay: .14 });
+    V({ k: 'crack', x: c.x, y: c.y, life: 1.2, delay: .14, seed: Math.random() * 1e4 });
+    setTimeout0(function () { sparks(c.x, c.y, 16, col); }, .14);
+  }
+  // 粒子的延遲出現：用一個不畫的特效來排程
+  function setTimeout0(fn, d) { V({ k: 'call', fn: fn, life: .01, delay: d }); }
+  function fxSweep(u, x) {
+    var col = qcol(u, x);
+    V({ k: 'whirl', u: u, r: x.r, col: col, life: .7 });
+    V({ k: 'shock', x: u.x, y: u.y, r: x.r, col: col, life: .5, delay: .1 });
+    V({ k: 'crack', x: u.x, y: u.y, life: 1.3, seed: Math.random() * 1e4, big: 1 });
+    dust(u.x, u.y, 18, 1.6);
+  }
+  function fxRoar(u, x) {
+    var col = qcol(u, x);
+    for (var i = 0; i < 3; i++) V({ k: 'shock', x: u.x, y: u.y, r: x.r * (1 - i * .15), col: col, life: .55, delay: i * .12, w: 10 });
+    V({ k: 'roar', u: u, col: col, life: .6 });
+    dust(u.x, u.y, 26, 2.4);
+  }
+  function fxCharge(u, ox, oy, far, x) {
+    var col = qcol(u, x), img = u.img[u.face < 0 ? 3 : 1];
+    for (var i = 1; i <= 6; i++) { var k = i / 7; V({ k: 'ghost', x: ox + (u.x - ox) * k, y: oy + (u.y - oy) * k, img: img, col: col, life: .5, delay: k * .1 }); }
+    V({ k: 'beam', x: ox, y: oy, x2: u.x, y2: u.y, col: col, life: .4, w: 26, z: 14 });
+    for (var j = 0; j < 20; j++) { var kk = Math.random(); P(ox + (u.x - ox) * kk, oy + (u.y - oy) * kk, 2, rnd(-.6, .6), rnd(-.4, .4), rnd(10, 40), '#8a8068', rnd(.4, .8), 4); }
+    V({ k: 'burst', x: far.x, y: far.y, col: col, life: .4, n: 10, len: 46 });
+    V({ k: 'xslash', x: far.x, y: far.y, col: col, life: .4, delay: .05, rot: 0 });
+    sparks(far.x, far.y, 18, col, 1.3);
+  }
+  function fxPierce(u, ex, ey, x) {
+    var col = qcol(u, x);
+    V({ k: 'beam', x: u.x, y: u.y, x2: ex, y2: ey, col: col, life: .65, w: 34, z: 22, tip: 1 });
+    V({ k: 'qi', x: u.x, y: u.y, x2: ex, y2: ey, col: col, life: .3, straight: 1 });
+    for (var i = 0; i < 14; i++) { var k = Math.random(); P(u.x + (ex - u.x) * k, u.y + (ey - u.y) * k, 22, (ex - u.x) * .4, (ey - u.y) * .4, rnd(-10, 30), col, rnd(.2, .45), 2, 'streak', 0); }
+  }
+  function fxArea(u, px0, py0, x) {
+    var col = qcol(u, x), r = x.r || 2, fire = x.kind === 'fire' || x.tag === 'fire';
+    V({ k: 'zone', x: px0, y: py0, r: r, col: fire ? '#a85a30' : '#8a7a5a', life: fire ? 1.4 : 1 });
+    if (fire) {
+      V({ k: 'flames', x: px0, y: py0, r: r, life: 1.4, delay: x.kind === 'fire' ? .05 : .25, seed: Math.random() * 1e4 });
+      V({ k: 'shock', x: px0, y: py0, r: r, col: '#b8683a', life: .5, delay: .1, w: 8 });
+    }
+    if (x.kind === 'volley') for (var i = 0; i < 46; i++) {
+      var a = rnd(0, 6.28), rr = Math.sqrt(Math.random()) * r;
+      (function (ax, ay, d) { setTimeout0(function () { P(ax - 1.4 * u.face, ay, 140, 1.4 * u.face / .25, 0, -560, fire ? '#a05a30' : '#3e3224', .25, 3, 'arrow', 0); }, d); setTimeout0(function () { dust(ax, ay, 2, .6); }, d + .25); })(px0 + Math.cos(a) * rr, py0 + Math.sin(a) * rr * .6, rnd(0, .3));
+    }
+    else for (var j = 0; j < 30; j++) { var a2 = rnd(0, 6.28), r2 = Math.sqrt(Math.random()) * r; P(px0 + Math.cos(a2) * r2, py0 + Math.sin(a2) * r2 * .6, rnd(0, 20), 0, 0, rnd(30, 80), pick(['#b85a2a', '#c87a3a', '#8a3a20']), rnd(.6, 1.2), 3); }
+  }
+  function fxThunder(u, v, x, i) {
+    V({ k: 'cloud', x: v.x, y: v.y, life: .9, delay: i * .08 });
+    V({ k: 'bolt2', x: v.x, y: v.y, life: .45, delay: .15 + i * .08, pts: boltPts() });
+    V({ k: 'shock', x: v.x, y: v.y, r: 1.1, col: '#8a86a8', life: .4, delay: .15 + i * .08 });
+    V({ k: 'crack', x: v.x, y: v.y, life: 1.2, delay: .15 + i * .08, seed: Math.random() * 1e4 });
+    (function (vx, vy, d) { setTimeout0(function () { sparks(vx, vy, 12, '#a8a4c0', 1.2); }, d); })(v.x, v.y, .15 + i * .08);
+  }
+  function boltPts() {
+    var main = [], y = -1, x = 0; for (var s = 0; s <= 8; s++) { main.push([x, s / 8]); x += rnd(-14, 14); }
+    var br = []; for (var b = 0; b < 2; b++) { var st = 2 + ((Math.random() * 4) | 0), p = main[st], arr = [[p[0], p[1]]], bx = p[0]; for (var q = 1; q <= 3; q++) { bx += rnd(-18, 18) + (b ? 10 : -10); arr.push([bx, p[1] + q * .07]); } br.push(arr); }
+    return { main: main, br: br };
+  }
+  function fxSnipe(u, sn, x) {
+    var col = qcol(u, x);
+    V({ k: 'beam', x: u.x, y: u.y, x2: sn.x, y2: sn.y, col: col, life: .55, w: 16, z: 24, tip: 1 });
+    V({ k: 'circle', x: sn.x, y: sn.y, r: .9, col: '#9a6a50', life: .5 });
+    V({ k: 'burst', x: sn.x, y: sn.y, col: col, life: .35, n: 8, len: 36, delay: .06 });
+    sparks(sn.x, sn.y, 12, col);
+  }
+  function fxSelf(u, x, dur) {
+    var col = qcol(u, x);
+    V({ k: 'pillar', u: u, col: col, life: Math.min(dur || 2, 8) });
+    V({ k: 'shock', x: u.x, y: u.y, r: 1.6, col: col, life: .5, w: 8 });
+    motes(u.x, u.y, 26, col, .7, 1.6);
+  }
+  function fxTeam(u, al, x) {
+    var col = x.kind === 'guard' ? '#8098b0' : x.kind === 'wind' ? '#8aa898' : x.kind === 'heal' ? '#8aa878' : '#c0965a';
+    V({ k: 'circle', x: u.x, y: u.y, r: 3, col: col, life: 1.3 });
+    al.forEach(function (v, i) {
+      V({ k: 'circle', x: v.x, y: v.y, r: 1.1, col: col, life: 1, delay: .1 + i * .06 });
+      if (x.kind === 'guard') V({ k: 'hex', u: v, col: col, life: 1.4, delay: .15 + i * .06 });
+      (function (vx, vy, d) { setTimeout0(function () { motes(vx, vy, 10, col, .6, 1.2); }, d); })(v.x, v.y, .1 + i * .06);
+    });
+    if (x.kind === 'wind') V({ k: 'windfield', side: u.side, life: 2.4, col: col });
+  }
+  function fxFoes(u, fs, x) {
+    var col = x.kind === 'confuse' ? '#9080a8' : '#7a7468';
+    if (x.kind === 'slowall') {
+      V({ k: 'chain', list: fs.slice(), life: 1.6, col: '#7a7060' });
+      fs.forEach(function (v, i) { V({ k: 'circle', x: v.x, y: v.y, r: 1, col: '#6a6458', life: 1, delay: i * .05, rev: 1 }); });
+      V({ k: 'wave', side: u.side, t: 0, life: .7 });
+    } else fs.forEach(function (v) { V({ k: 'spiral', u: v, col: col, life: x.dur || 2 }); V({ k: 'circle', x: v.x, y: v.y, r: 1, col: col, life: .9, rev: 1 }); });
+  }
+
+  // ─── 畫特效 ───
+  function ell(cx, cy, r) { g.beginPath(); g.ellipse(cx, cy, r, r * FL, 0, 0, Math.PI * 2); }
+  function drawVfx(dt, ground) {
+    Q.vfx = Q.vfx.filter(function (f) {
+      if (f.ground == null) f.ground = /^(circle|zone|crack|shock|flames0)$/.test(f.k);
+      if (f.ground !== ground) return true;
+      f.t += dt; var tt = f.t - f.delay; if (tt < 0) return true;
+      var k = tt / f.life; if (k >= 1) return false;
+      if (f.k === 'call') { f.fn(); return false; }
+      g.save(); vfx1(f, k, tt); g.restore(); return true;
+    });
+  }
+  function vfx1(f, k, tt) {
+    var e = 1 - Math.pow(1 - Math.min(1, k * 2.5), 3), fade = Math.min(1, tt * 10) * (1 - k);
+    var X = f.x != null ? px(f.x) : 0, Y = f.y != null ? px(f.y) : 0;
+    switch (f.k) {
+      case 'circle': {
+        var r = px(f.r) * (.3 + .7 * e), rot = (f.rev ? -1 : 1) * tt * 1.6 + (f.x || 0);
+        g.globalAlpha = Math.min(1, tt * 6) * Math.pow(1 - k, .6) * .85;
+        g.fillStyle = f.col; g.globalAlpha *= .18; ell(X, Y, r); g.fill(); g.globalAlpha /= .18;
+        g.strokeStyle = f.col; g.lineWidth = 3; ell(X, Y, r); g.stroke();
+        g.lineWidth = 1.5; ell(X, Y, r * .78); g.stroke();
+        // 符文刻度
+        for (var i = 0; i < 16; i++) { var a = rot + i / 16 * 6.283, c = Math.cos(a), s = Math.sin(a); g.fillStyle = f.col; g.fillRect(X + c * r * .89 - 2, Y + s * r * .89 * FL - 1.5, i % 2 ? 3 : 5, 3); }
+        // 六芒星
+        g.lineWidth = 1.5; g.beginPath();
+        for (var t2 = 0; t2 < 2; t2++) for (var j = 0; j <= 3; j++) { var a2 = -rot * .7 + t2 * Math.PI / 3 + j * 2.094; var qx = X + Math.cos(a2) * r * .74, qy = Y + Math.sin(a2) * r * .74 * FL; if (j === 0) g.moveTo(qx, qy); else g.lineTo(qx, qy); }
+        g.stroke();
+        break;
+      }
+      case 'qi': {
+        // 劍氣：月牙形，帶殘影
+        var p = Math.min(1, k * 1.4), sx = px(f.x), sy = px(f.y) - 24, ex = px(f.x2), ey = px(f.y2) - 24, ang = Math.atan2(ey - sy, ex - sx);
+        for (var g2 = 3; g2 >= 0; g2--) {
+          var pp = Math.max(0, p - g2 * .09), cx = sx + (ex - sx) * pp, cy = sy + (ey - sy) * pp;
+          g.save(); g.translate(cx, cy); g.rotate(ang); g.globalAlpha = (g2 ? .22 * (4 - g2) / 4 : .9) * (1 - Math.max(0, k - .7) / .3);
+          var R = f.straight ? 26 : 42;
+          g.fillStyle = f.col; g.beginPath(); g.arc(0, 0, R, -1.25, 1.25); g.arc(-R * .45, 0, R * .9, 1.05, -1.05, true); g.closePath(); if (!g2) { g.strokeStyle = 'rgba(20,16,12,.6)'; g.lineWidth = 3; g.stroke(); } g.fill();
+          if (!g2) { g.strokeStyle = '#ddd0ac'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, R - 2, -.9, .9); g.stroke(); }
+          g.restore();
+        }
+        break;
+      }
+      case 'xslash': {
+        var cy2 = Y - 26, L = 100 * e, w = 15 * (1 - k * .8);
+        g.translate(X, cy2); g.rotate(f.rot || 0); g.globalAlpha = fade;
+        [.75, -.75].forEach(function (a, i) {
+          g.save(); g.rotate(a); var ll = i ? L * Math.min(1, k * 3) : L;
+          g.fillStyle = f.col; g.beginPath(); g.moveTo(-ll, 0); g.lineTo(0, -w); g.lineTo(ll, 0); g.lineTo(0, w); g.closePath(); g.strokeStyle = 'rgba(20,16,12,.6)'; g.lineWidth = 3; g.stroke(); g.fill();
+          g.fillStyle = '#ddd0ac'; g.beginPath(); g.moveTo(-ll * .8, 0); g.lineTo(0, -w * .3); g.lineTo(ll * .8, 0); g.lineTo(0, w * .3); g.closePath(); g.fill();
+          g.restore();
+        });
+        break;
+      }
+      case 'shock': { var r3 = px(f.r) * e; g.globalAlpha = 1 - k; g.strokeStyle = 'rgba(20,16,12,.5)'; g.lineWidth = (f.w || 10) * (1 - k) + 4; ell(X, Y, r3); g.stroke(); g.strokeStyle = f.col; g.lineWidth = (f.w || 10) * (1 - k) + 2; ell(X, Y, r3); g.stroke(); g.lineWidth = 2; ell(X, Y, r3 * .8); g.stroke(); g.globalAlpha *= .22; g.fillStyle = f.col; ell(X, Y, r3); g.fill(); break; }
+      case 'crack': {
+        var sd = f.seed; function rr() { sd = (sd * 9301 + 49297) % 233280; return sd / 233280; }
+        g.globalAlpha = Math.min(1, tt * 8) * (1 - k) * .7; g.strokeStyle = '#3a3226'; g.lineWidth = 2;
+        var nn = f.big ? 9 : 6; for (var c2 = 0; c2 < nn; c2++) { var a3 = c2 / nn * 6.28 + rr(), l = (f.big ? 50 : 30) * (.6 + rr() * .6), x0 = X, y0 = Y; g.beginPath(); g.moveTo(x0, y0); for (var s2 = 1; s2 <= 3; s2++) { x0 = X + Math.cos(a3 + (rr() - .5) * .6) * l * s2 / 3; y0 = Y + Math.sin(a3 + (rr() - .5) * .6) * l * s2 / 3 * FL; g.lineTo(x0, y0); } g.stroke(); }
+        break;
+      }
+      case 'whirl': {
+        var u = f.u, ux = px(u.x), uy = px(u.y) - 14, r4 = px(f.r) * (.5 + .5 * e);
+        g.translate(ux, uy); g.scale(1, FL);
+        for (var a4 = 0; a4 < 3; a4++) {
+          var base = tt * 15 + a4 * 2.094;
+          for (var seg = 0; seg < 6; seg++) { g.globalAlpha = fade * (1 - seg / 6); g.strokeStyle = seg < 2 ? '#ddd0ac' : f.col; g.lineWidth = (18 - seg * 2.4) / FL * .5; g.beginPath(); g.arc(0, 0, r4 * (1 - seg * .04), base - seg * .2 - .2, base - seg * .2); g.stroke(); }
+        }
+        break;
+      }
+      case 'roar': { var u2 = f.u; g.globalAlpha = 1 - k; g.strokeStyle = f.col; g.lineWidth = 5; for (var rr2 = 0; rr2 < 4; rr2++) { var R2 = 20 + rr2 * 14 + k * 50; g.beginPath(); g.arc(px(u2.x) + u2.face * 6, px(u2.y) - 40, R2, u2.face > 0 ? -.6 : Math.PI - .6, u2.face > 0 ? .6 : Math.PI + .6); g.stroke(); } break; }
+      case 'ghost': { var im = f.img, w2 = im.width * 3, h2 = im.height * 3; g.globalAlpha = .45 * (1 - k); g.drawImage(im, X - w2 / 2, Y - h2 * (im.foot || 1), w2, h2); g.globalAlpha = .25 * (1 - k); g.fillStyle = f.col; g.fillRect(X - w2 / 2, Y - h2 * .6, w2, h2 * .5); break; }
+      case 'beam': {
+        var bx1 = X, by1 = Y - (f.z || 20), bx2 = px(f.x2), by2 = px(f.y2) - (f.z || 20), an = Math.atan2(by2 - by1, bx2 - bx1), ln = Math.hypot(bx2 - bx1, by2 - by1) * Math.min(1, k * 5), ww = f.w * (1 - k * .85);
+        g.translate(bx1, by1); g.rotate(an); g.globalAlpha = fade;
+        g.fillStyle = f.col; g.beginPath(); g.moveTo(0, -ww / 2); g.lineTo(ln, f.tip ? 0 : -ww / 4); g.lineTo(ln, f.tip ? 0 : ww / 4); g.lineTo(0, ww / 2); g.closePath(); g.strokeStyle = 'rgba(20,16,12,.6)'; g.lineWidth = 3; g.stroke(); g.fill();
+        g.fillStyle = '#ddd0ac'; g.beginPath(); g.moveTo(0, -ww / 6); g.lineTo(ln, 0); g.lineTo(0, ww / 6); g.closePath(); g.fill();
+        for (var sl = 0; sl < 5; sl++) { g.globalAlpha = fade * .5; g.fillStyle = f.col; g.fillRect(ln * ((sl * .23 + k * 2) % 1), (sl % 2 ? -1 : 1) * (ww * .6 + 4), 18, 2); }
+        break;
+      }
+      case 'burst': { g.translate(X, Y - 24); g.globalAlpha = fade; g.fillStyle = f.col; for (var b2 = 0; b2 < f.n; b2++) { g.save(); g.rotate(b2 / f.n * 6.283 + .3); var LL = f.len * e; g.beginPath(); g.moveTo(8, -3 * (1 - k)); g.lineTo(LL, 0); g.lineTo(8, 3 * (1 - k)); g.closePath(); g.fill(); g.restore(); } break; }
+      case 'zone': {
+        var r5 = px(f.r); g.globalAlpha = Math.min(1, tt * 5) * (1 - k * k) * .8;
+        g.fillStyle = f.col; g.globalAlpha *= .2; ell(X, Y, r5); g.fill(); g.globalAlpha /= .2;
+        g.strokeStyle = f.col; g.lineWidth = 2; g.setLineDash([8, 6]); g.lineDashOffset = -tt * 40; ell(X, Y, r5); g.stroke(); g.setLineDash([]);
+        for (var z = 0; z < 4; z++) { var az = z * 1.571 + tt; g.fillRect(X + Math.cos(az) * r5 - 3, Y + Math.sin(az) * r5 * FL - 3, 6, 6); }
+        break;
+      }
+      case 'flames': {
+        var sd2 = f.seed; function r6() { sd2 = (sd2 * 9301 + 49297) % 233280; return sd2 / 233280; }
+        var R6 = px(f.r), life = Math.sin(Math.PI * Math.min(1, k * 1.1));
+        for (var fl = 0; fl < 26; fl++) {
+          var a6 = r6() * 6.28, d6 = Math.sqrt(r6()) * R6, fx = X + Math.cos(a6) * d6, fy = Y + Math.sin(a6) * d6 * FL, hh = (18 + r6() * 26) * life * (.8 + .2 * Math.sin(tt * 18 + fl)), ww2 = 7 + r6() * 6;
+          [['#7a3420', 1], ['#b05a2a', .7], ['#c8843a', .4]].forEach(function (L2) { g.fillStyle = L2[0]; g.globalAlpha = .9; g.beginPath(); g.moveTo(fx - ww2 * L2[1], fy); g.quadraticCurveTo(fx - ww2 * L2[1] * .6, fy - hh * L2[1] * .5, fx + Math.sin(tt * 9 + fl) * 4, fy - hh * L2[1]); g.quadraticCurveTo(fx + ww2 * L2[1] * .6, fy - hh * L2[1] * .5, fx + ww2 * L2[1], fy); g.closePath(); g.fill(); });
+        }
+        if (Math.random() < .7) P(f.x + rnd(-f.r, f.r), f.y + rnd(-f.r, f.r) * .5, rnd(10, 40), rnd(-.3, .3), 0, rnd(40, 90), pick(['#c87a3a', '#a85a2a']), rnd(.4, .8), 2);
+        if (Math.random() < .35) P(f.x + rnd(-f.r, f.r), f.y + rnd(-f.r, f.r) * .5, 40, 0, 0, 30, 'rgba(70,62,54,.5)', 1.2, 10);
+        break;
+      }
+      case 'cloud': { g.globalAlpha = Math.min(1, tt * 4) * (1 - k) * .7; g.fillStyle = '#34323e'; for (var cl = 0; cl < 5; cl++) { g.beginPath(); g.ellipse(X - 40 + cl * 20, 60 + Math.sin(cl * 2) * 6, 26, 12, 0, 0, 6.283); g.fill(); } break; }
+      case 'bolt2': {
+        var top = 60, bot = Y - 10, draw = function (arr, wd) { g.beginPath(); arr.forEach(function (p2, i) { var yy = top + (bot - top) * p2[1], xx = X + p2[0]; if (i) g.lineTo(xx, yy); else g.moveTo(xx, yy); }); g.stroke(); };
+        var fl2 = k < .2 || (k > .35 && k < .45) ? 1 : .5;
+        g.globalAlpha = (1 - k) * fl2; g.strokeStyle = '#7a76a0'; g.lineWidth = 9; draw(f.pts.main); g.strokeStyle = '#b4b0cc'; g.lineWidth = 4; draw(f.pts.main); g.strokeStyle = '#d4d0dc'; g.lineWidth = 1.5; draw(f.pts.main);
+        g.strokeStyle = '#9a96b8'; g.lineWidth = 2; f.pts.br.forEach(function (b) { draw(b); });
+        if (k < .15) { g.globalAlpha = .15; g.fillStyle = '#b4b0cc'; g.fillRect(0, 0, W, Hh); }
+        break;
+      }
+      case 'pillar': {
+        var u3 = f.u; if (u3.hp <= 0) break; var x3 = px(u3.x), y3 = px(u3.y), str = tt < .5 ? 1 : .6 + .12 * Math.sin(tt * 6);
+        g.globalAlpha = str * .5; g.strokeStyle = f.col; g.lineWidth = 2; ell(x3, y3, 22 + Math.sin(tt * 5) * 2); g.stroke();
+        for (var pl = 0; pl < 7; pl++) { var ph = (tt * 1.6 + pl / 7) % 1, ox = Math.sin(tt * 3 + pl * 1.7) * 16, hh2 = 26 + pl % 3 * 10; g.globalAlpha = str * (1 - ph); g.fillStyle = f.col; g.fillRect(x3 + ox - 2.5, y3 - 8 - ph * 80, 5, hh2 * (1 - ph)); }
+        if (tt < .5) { var bk2 = 1 - tt / .5; g.globalAlpha = bk2 * .55; g.fillStyle = f.col; g.beginPath(); g.moveTo(x3 - 24, y3); g.quadraticCurveTo(x3 - 30 * bk2, y3 - 60, x3, y3 - 120 * (1.2 - bk2)); g.quadraticCurveTo(x3 + 30 * bk2, y3 - 60, x3 + 24, y3); g.closePath(); g.fill(); }
+        break;
+      }
+      case 'hex': { var u4 = f.u; if (u4.hp <= 0) break; var x4 = px(u4.x), y4 = px(u4.y) - 26, R4 = 28 * (.6 + .4 * e); g.globalAlpha = fade * .8; g.strokeStyle = f.col; g.lineWidth = 2.5; g.beginPath(); for (var h3 = 0; h3 <= 6; h3++) { var a7 = h3 / 6 * 6.283 + .52; g.lineTo(x4 + Math.cos(a7) * R4 * .8, y4 + Math.sin(a7) * R4); } g.stroke(); g.globalAlpha *= .15; g.fillStyle = f.col; g.fill(); break; }
+      case 'windfield': { g.globalAlpha = Math.sin(Math.PI * k) * .55; g.fillStyle = f.col; for (var wf = 0; wf < 36; wf++) { var wy = (wf * 53) % Hh, wx = ((wf * 137 + tt * 700 * (f.side === 0 ? 1 : -1)) % (W + 200) + W + 200) % (W + 200) - 100; g.fillRect(wx, wy, 60 + wf % 3 * 20, 2); } break; }
+      case 'spiral': { var u5 = f.u; if (u5.hp <= 0 || !stA(u5, 'confuse')) break; g.fillStyle = f.col; for (var sp = 0; sp < 5; sp++) { var a8 = tt * 5 + sp * 1.256; g.globalAlpha = .8; g.fillRect(px(u5.x) + Math.cos(a8) * 14 - 2, px(u5.y) - 80 + Math.sin(a8) * 5, 4, 4); } break; }
+      case 'chain': {
+        var li = f.list.filter(function (v) { return v.hp > 0; }).sort(function (a, b) { return a.y - b.y; }); g.globalAlpha = fade;
+        for (var c3 = 1; c3 < li.length; c3++) { var A = li[c3 - 1], B = li[c3], ax = px(A.x), ay = px(A.y) - 20, bx = px(B.x), by = px(B.y) - 20, n3 = Math.max(3, (Math.hypot(bx - ax, by - ay) / 10) | 0); for (var l3 = 0; l3 <= n3 * e; l3++) { var q3 = l3 / n3; var lx = ax + (bx - ax) * q3, ly = ay + (by - ay) * q3 + Math.sin(q3 * 3.14) * 10; g.fillStyle = '#2a241c'; g.fillRect(lx - 5, ly - 4, 10, 8); g.fillStyle = l3 % 2 ? '#6a6250' : '#9a8e70'; g.fillRect(lx - 4, ly - 3, 8, l3 % 2 ? 3 : 6); } }
+        break;
+      }
+      case 'wave': { g.fillStyle = 'rgba(150,140,112,' + (.22 * (1 - k)) + ')'; var wx2 = f.side === 0 ? W * k : W * (1 - k); g.fillRect(wx2 - 50, 0, 100, Hh); break; }
+    }
+  }
+  function drawParts(dt) {
+    Q.parts = Q.parts.filter(function (p) {
+      p.t += dt; if (p.t >= p.life) return false;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.gr * dt; if (p.z < 0) { p.z = 0; p.vz = 0; p.vx *= .5; p.vy *= .5; }
+      var sx = px(p.x), sy = px(p.y) - p.z, a = 1 - p.t / p.life;
+      g.globalAlpha = Math.min(1, a * 1.6); g.fillStyle = p.col; g.strokeStyle = p.col;
+      if (p.sh === 'streak') { g.lineWidth = p.s; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx - p.vx * 5, sy - p.vy * 5 + p.vz * .04); g.stroke(); }
+      else if (p.sh === 'arrow') { g.lineWidth = 3; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx - p.vx * 1.4, sy - 26); g.stroke(); g.fillStyle = '#8a7a5a'; g.fillRect(sx - p.vx * 1.4 - 3, sy - 28, 6, 4); }
+      else { var s = p.s * (p.s > 6 ? 1 + p.t : 1); g.fillRect(sx - s / 2, sy - s / 2, s, s); }
+      return true;
+    });
+    g.globalAlpha = 1;
+  }
+
   // ════════════════ 施放招式 ════════════════
   function castable(u, x) {
     var fs = foesOf(u); if (!fs.length) return false;
@@ -370,27 +626,29 @@
     u.say = { txt: x.name, t: 0 };
     u.mvAnim = .45; sfx('skill');
     var c = nearest(u, fs);
+    if (!Du.noFx) castFx(u, x);
+    var FX = !Du.noFx;
     function fx2(t) { applyFx(t, x.fx, u); }
     switch (x.kind) {
       case 'strike':
-        if (c) { u.lunge = .25; hit(u, c, base, Object.assign({ knock: .5 }, o)); fx2(c); Q.fx.push({ k: 'slash', x: c.x, y: c.y, t: 0, life: .3, dir: u.face }); stop(.13, 9); }
+        if (c) { u.lunge = .25; hit(u, c, base, Object.assign({ knock: .5 }, o)); fx2(c); if (FX) fxStrike(u, c, x); stop(.13, 9); }
         break;
       case 'sweep':
         fs.forEach(function (v) { if (dist(u, v) <= x.r) { hit(u, v, base, Object.assign({ knock: x.knock || .4 }, o)); fx2(v); if (x.knock) { v.x += (v.x > u.x ? 1 : -1) * x.knock * .6; } } });
-        Q.fx.push({ k: 'ring', x: u.x, y: u.y, r: x.r, t: 0, life: .4, col: '#c8b898' }); stop(.12, 10);
+        if (FX) fxSweep(u, x); stop(.12, 10);
         break;
       case 'roar':
         fs.forEach(function (v) { if (dist(u, v) <= x.r) fx2(v); });
-        Q.fx.push({ k: 'ring', x: u.x, y: u.y, r: x.r, t: 0, life: .6, col: '#b0a070' }); stop(.1, 12);
+        if (FX) fxRoar(u, x); stop(.1, 12);
         break;
       case 'charge': {
         // 突進：目標選離我方最遠（後排）的敵人
         var far = null, fd = -1; fs.forEach(function (v) { var dd = side === 0 ? v.x : -v.x; if (dd > fd) { fd = dd; far = v; } });
         if (far) {
           var ox = u.x, oy = u.y; u.x = far.x - (side === 0 ? 1 : -1) * .9; u.y = far.y;
-          Q.fx.push({ k: 'trail', x: ox, y: oy, x2: u.x, y2: u.y, t: 0, life: .35 });
           fs.forEach(function (v) { if (v !== far && segDist(v, ox, oy, u.x, u.y) < .7) hit(u, v, base * .4, { int: false }); });
           hit(u, far, base, Object.assign({ knock: .6 }, o)); fx2(far);
+          if (FX) fxCharge(u, ox, oy, far, x);
           if (x.guard) u.immune = x.guard;
           u.target = far; stop(.14, 11);
         }
@@ -400,7 +658,7 @@
         if (!c) break;
         var dx = c.x - u.x, dy = c.y - u.y, n = Math.hypot(dx, dy) || 1, ex = u.x + dx / n * (x.len || 5), ey = u.y + dy / n * (x.len || 5);
         fs.forEach(function (v) { if (segDist(v, u.x, u.y, ex, ey) < .75) { hit(u, v, base, Object.assign({ knock: .45 }, o)); fx2(v); } });
-        Q.fx.push({ k: 'line', x: u.x, y: u.y, x2: ex, y2: ey, t: 0, life: .3 }); u.lunge = .3; stop(.11, 8);
+        if (FX) fxPierce(u, ex, ey, x); u.lunge = .3; stop(.11, 8);
         break;
       }
       case 'volley': case 'fire': {
@@ -408,29 +666,29 @@
         var bestP = c, bn = -1; fs.forEach(function (v) { var k = fs.filter(function (w) { return dist(v, w) <= (x.r || 2); }).length; if (k > bn) { bn = k; bestP = v; } });
         var px = bestP.x, py = bestP.y;
         fs.forEach(function (v) { if (Math.hypot(v.x - px, v.y - py) <= (x.r || 2)) { hit(u, v, base, o); fx2(v); } });
-        Q.fx.push({ k: x.kind === 'fire' || x.tag === 'fire' ? 'fireball' : 'arrows', x: px, y: py, r: x.r || 2, t: 0, life: .7 }); stop(.09, 7);
+        if (FX) fxArea(u, px, py, x); stop(.09, 7);
         break;
       }
       case 'thunder': {
         var tg = fs.slice().sort(function () { return Math.random() - .5; }).slice(0, x.n || 3);
-        tg.forEach(function (v) { hit(u, v, base, o); fx2(v); Q.fx.push({ k: 'bolt', x: v.x, y: v.y, t: 0, life: .4 }); });
+        tg.forEach(function (v, i) { hit(u, v, base, o); fx2(v); if (FX) fxThunder(u, v, x, i); });
         stop(.12, 10);
         break;
       }
       case 'snipe': {
         var sn = null, sv = -1; fs.forEach(function (v) { if (dist(u, v) > 9.5) return; var vv = (1 - v.hp / v.max) * 2 + (v.g.type === 'str' || v.g.type === 'bow' ? 1 : 0) + (x.vs && Object.keys(x.vs).some(function (k) { return stA(v, k); }) ? 2 : 0); if (vv > sv) { sv = vv; sn = v; } });
-        if (sn) { hit(u, sn, base, Object.assign({ knock: .3 }, o)); fx2(sn); Q.fx.push({ k: 'shot', x: u.x, y: u.y, x2: sn.x, y2: sn.y, t: 0, life: .25 }); stop(.12, 8); }
+        if (sn) { hit(u, sn, base, Object.assign({ knock: .3 }, o)); fx2(sn); if (FX) fxSnipe(u, sn, x); stop(.12, 8); }
         break;
       }
-      case 'berserk': u.buf.push({ k: x.buff, t: x.dur * (x.t && x.t[tk] ? x.t[tk] : 1) }); Q.fx.push({ k: 'aura', u: u, t: 0, life: x.dur, col: '#a8603a' }); break;
-      case 'rally': al.forEach(function (v) { v.buf.push({ k: x.buff, t: x.dur }); Q.fx.push({ k: 'up', x: v.x, y: v.y, t: 0, life: .7, col: '#c89a5a' }); }); break;
-      case 'guard': al.forEach(function (v) { v.buf.push({ k: x.buff, t: x.dur }); if (x.shield) v.shield += v.max * x.shield; Q.fx.push({ k: 'up', x: v.x, y: v.y, t: 0, life: .7, col: '#8aa0b8' }); }); break;
-      case 'heal': al.slice().sort(function (a, b) { return a.hp / a.max - b.hp / b.max; }).slice(0, 3).forEach(function (v) { var h = v.max * x.pow; v.hp = Math.min(v.max, v.hp + h); Q.nums.push({ x: v.x, y: v.y - 1.3, v: '+' + Math.round(h), t: 0, col: '#a8c890' }); }); break;
-      case 'selfheal': { var h2 = u.max * x.pow; u.hp = Math.min(u.max, u.hp + h2); u.st.burn = 0; Q.nums.push({ x: u.x, y: u.y - 1.3, v: '+' + Math.round(h2), t: 0, col: '#a8c890' }); if (x.buff) u.buf.push({ k: x.buff, t: x.dur }); break; }
-      case 'taunt': fs.forEach(function (v) { if (dist(u, v) <= x.r) { v.taunt = u; v.tauntT = x.dur; } }); u.buf.push({ k: x.buff, t: x.dur }); Q.fx.push({ k: 'ring', x: u.x, y: u.y, r: x.r, t: 0, life: .5, col: '#a07050' }); break;
-      case 'confuse': { var cc = c; fs.forEach(function (v) { if (dist(v, cc) <= x.r) { v.st.confuse = x.dur; Q.nums.push({ x: v.x, y: v.y - 1.6, txt: '混亂', t: 0, col: '#a898c0' }); } }); Q.fx.push({ k: 'ring', x: cc.x, y: cc.y, r: x.r, t: 0, life: .6, col: '#8a7aa0' }); break; }
-      case 'slowall': fs.forEach(function (v) { fx2(v); }); Q.fx.push({ k: 'wave', side: side, t: 0, life: .7 }); stop(.1, 9); break;
-      case 'wind': u.windT = x.dur; al.forEach(function (v) { Q.fx.push({ k: 'up', x: v.x, y: v.y, t: 0, life: .7, col: '#9ab0a0' }); }); break;
+      case 'berserk': u.buf.push({ k: x.buff, t: x.dur * (x.t && x.t[tk] ? x.t[tk] : 1) }); if (FX) fxSelf(u, x, x.dur); stop(.08, 6); break;
+      case 'rally': al.forEach(function (v) { v.buf.push({ k: x.buff, t: x.dur }); }); if (FX) fxTeam(u, al, x); break;
+      case 'guard': al.forEach(function (v) { v.buf.push({ k: x.buff, t: x.dur }); if (x.shield) v.shield += v.max * x.shield; }); if (FX) fxTeam(u, al, x); break;
+      case 'heal': al.slice().sort(function (a, b) { return a.hp / a.max - b.hp / b.max; }).slice(0, 3).forEach(function (v) { var h = v.max * x.pow; v.hp = Math.min(v.max, v.hp + h); Q.nums.push({ x: v.x, y: v.y - 1.3, v: '+' + Math.round(h), t: 0, col: '#a8c890' }); }); if (FX) fxTeam(u, al.slice().sort(function (a, b) { return a.hp / a.max - b.hp / b.max; }).slice(0, 3), x); break;
+      case 'selfheal': { var h2 = u.max * x.pow; u.hp = Math.min(u.max, u.hp + h2); u.st.burn = 0; Q.nums.push({ x: u.x, y: u.y - 1.3, v: '+' + Math.round(h2), t: 0, col: '#a8c890' }); if (x.buff) u.buf.push({ k: x.buff, t: x.dur }); if (FX) fxSelf(u, x, x.dur || 1.5); break; }
+      case 'taunt': fs.forEach(function (v) { if (dist(u, v) <= x.r) { v.taunt = u; v.tauntT = x.dur; } }); u.buf.push({ k: x.buff, t: x.dur }); if (FX) { fxRoar(u, { cd: 14 }); fxSelf(u, x, x.dur); } break;
+      case 'confuse': { var cc = c; fs.forEach(function (v) { if (dist(v, cc) <= x.r) { v.st.confuse = x.dur; Q.nums.push({ x: v.x, y: v.y - 1.6, txt: '混亂', t: 0, col: '#a898c0' }); } }); if (FX) { V({ k: 'circle', x: cc.x, y: cc.y, r: x.r, col: '#9080a8', life: 1.2, rev: 1 }); fxFoes(u, fs.filter(function (v) { return dist(v, cc) <= x.r; }), x); } break; }
+      case 'slowall': fs.forEach(function (v) { fx2(v); }); if (FX) fxFoes(u, fs, x); stop(.1, 9); break;
+      case 'wind': u.windT = x.dur; if (FX) fxTeam(u, al, x); break;
     }
   }
   function segDist(p, x1, y1, x2, y2) { var dx = x2 - x1, dy = y2 - y1, l = dx * dx + dy * dy || 1, k = clamp(((p.x - x1) * dx + (p.y - y1) * dy) / l, 0, 1); return Math.hypot(p.x - (x1 + dx * k), p.y - (y1 + dy * k)); }
@@ -538,6 +796,8 @@
     g.save();
     if (Q.shake > .2) g.translate(rnd(-1, 1) * Q.shake, rnd(-1, 1) * Q.shake * .7);
     g.drawImage(field, 0, 0);
+    if (Q.dim > 0) { g.fillStyle = 'rgba(12,10,8,' + Math.min(.45, Q.dim) + ')'; g.fillRect(-20, -20, W + 40, Hh + 40); Q.dim -= dt * .9; }
+    drawVfx(dt, true);
     var us = Q.units.slice().sort(function (a, b) { return (a.hp > 0) - (b.hp > 0) || a.y - b.y; });
     us.forEach(function (u) {
       var sx = px(u.x), sy = px(u.y), sc = 3;
@@ -567,6 +827,7 @@
         if (stA(u, 'burn')) { g.fillStyle = 'rgba(200,110,50,.7)'; for (var b = 0; b < 3; b++) g.fillRect(sx - 10 + Math.random() * 20, sy - 20 - Math.random() * 30, 3, 4); }
       }
     });
+    drawVfx(dt, false); drawParts(dt);
     // 特效
     Q.fx = Q.fx.filter(function (f) {
       f.t += dt; var k = f.t / f.life; if (k >= 1) return false;
@@ -720,13 +981,13 @@
       cpuPrep(); makeUnits(); Q.phase = 'battle'; ui(); return;
     }
     if (a === 'spd') { Q.speed = Q.speed === 1 ? 2 : Q.speed === 2 ? 4 : 1; ui(); return; }
-    if (a === 'skip') { var guard = 0; while (Q.phase === 'battle' && guard++ < 20000) step(.05); return; }
+    if (a === 'skip') { var guard = 0; Du.noFx = true; while (Q.phase === 'battle' && guard++ < 20000) step(.05); Du.noFx = false; Q.vfx = []; Q.parts = []; Q.dim = 0; return; }
     if (a === 'next') { Q.round++; Q.phase = 'prep'; Q.units = []; buildField(); ui(); return; }
   }
 
   // ════════════════ 測試用：整場自動模擬（不畫圖）════════════════
   Du.simMatch = function (myIds, aiIds, opt) {
-    opt = opt || {};
+    opt = opt || {}; Du.noFx = true;
     Q.pool = []; Q.mine = myIds.slice(); Q.cpu = aiIds.slice(); Q.score = [0, 0]; Q.round = 0; Q.log = [];
     Q.terrs = opt.terrs || ['plain', 'hill', 'forest', 'river', 'snow'];
     setupTeams();
@@ -737,7 +998,9 @@
       var n = 0; while (Q.phase === 'battle' && n++ < 4000) step(.05);
       Q.round++;
     }
+    Du.noFx = false; Q.vfx = []; Q.parts = [];
     return { score: Q.score.slice(), log: Q.log.slice() };
   };
+  Du.cast = cast; Du.makeUnits = makeUnits; Du.setupTeams = setupTeams;
   Du.GENS = GENS; Du.MV = MV; Du.FORMS = FORMS; Du.TERR = TERR; Du.BONDS = BONDS; Du.Q = Q; Du.step = step; Du.bondsOf = bondsOf; Du.combosOf = combosOf;
 })();
