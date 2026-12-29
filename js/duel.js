@@ -1,4 +1,4 @@
-// 名將對決：玩家與電腦輪流從六十四位三國名將（魏、蜀、吳、群各十六位）中挑五位，五戰三勝。
+// 名將對決：玩家與電腦輪流從兩百位三國名將（魏、蜀、吳、群各五十位）中挑五位，五戰三勝。
 // 每一戰換一種地形；戰前可換陣型、排位置、每位武將從四招中帶兩招。招式之間有連攜（暈眩、灼燒、破甲……），隊伍有羈絆。
 (function () {
   'use strict';
@@ -186,6 +186,127 @@
     return { id: r[0], name: r[1], zi: r[2], type: r[3], str: r[4], lead: r[5], int: r[6], agi: r[7], col: r[8], fac: r[9], sp: r[10], moves: moves };
   });
 
+  // ════════════════ 再擴充到 200 位：招式範本 + 每人一招專屬招 ════════════════
+  var TPL = {
+    st1: ['猛擊', 'strike', 8, { pow: 2.9 }], st2: ['破甲斬', 'strike', 8, { pow: 2.6, fx: { weak: 4 } }], st3: ['震擊', 'strike', 9, { pow: 2.5, fx: { stun: 1.2 } }],
+    st4: ['斬首', 'strike', 9, { pow: 2.7, vs: { low: 1.8 } }], st5: ['飲血斬', 'strike', 8, { pow: 2.6, drain: .3 }],
+    sw1: ['旋斬', 'sweep', 10, { pow: 2.1, r: 2.2 }], sw2: ['亂舞', 'sweep', 11, { pow: 2.3, r: 2.4, vs: { stun: 1.4 } }],
+    ro1: ['怒喝', 'roar', 13, { r: 3, fx: { stun: 1.2 } }], ro2: ['威嚇', 'roar', 13, { r: 3.2, fx: { weak: 5 } }],
+    ch1: ['突擊', 'charge', 11, { pow: 2.6, fx: { stun: .8 } }], ch2: ['衝鋒', 'charge', 11, { pow: 2.5, fx: { slow: 3 } }],
+    pi1: ['貫槍', 'pierce', 9, { pow: 2.4, len: 5 }], pi2: ['穿陣刺', 'pierce', 10, { pow: 2.3, len: 6, fx: { slow: 3 } }],
+    vo1: ['齊射', 'volley', 9, { pow: 1.5, r: 2.1 }], vo2: ['火箭雨', 'volley', 10, { pow: 1.3, r: 2, fx: { burn: 4 }, tag: 'fire' }], vo3: ['亂箭', 'volley', 9, { pow: 1.4, r: 2, fx: { slow: 3 } }],
+    sn1: ['狙射', 'snipe', 10, { pow: 2.8, vs: { stun: 1.6 } }], sn2: ['穿心箭', 'snipe', 11, { pow: 2.7, vs: { low: 1.8 } }],
+    fi1: ['火攻', 'fire', 12, { pow: 2.1, r: 2.4, fx: { burn: 5 }, tag: 'fire' }], fi2: ['毒霧', 'fire', 12, { pow: 1.9, r: 2.3, fx: { burn: 4, weak: 3 } }],
+    th1: ['落雷', 'thunder', 12, { pow: 2.2, n: 3, fx: { stun: .8 } }], th2: ['奇雷', 'thunder', 12, { pow: 2.5, n: 2, fx: { weak: 4 } }],
+    cf1: ['疑兵', 'confuse', 14, { r: 2.6, dur: 3 }], sl1: ['斷糧', 'slowall', 16, { fx: { slow: 4 } }], sl2: ['疲敵', 'slowall', 16, { fx: { weak: 5 } }],
+    be1: ['奮勇', 'berserk', 14, { buff: { atk: 1.35 }, dur: 7 }], be2: ['狂怒', 'berserk', 15, { buff: { atk: 1.45, def: .85 }, dur: 7 }], be3: ['疾行', 'berserk', 14, { buff: { spd: 1.4, atk: 1.15 }, dur: 7 }],
+    ra1: ['鼓舞', 'rally', 15, { buff: { atk: 1.2 }, dur: 7 }], ra2: ['激勵', 'rally', 15, { buff: { atk: 1.15, spd: 1.12 }, dur: 7 }],
+    gu1: ['固守', 'guard', 15, { buff: { def: 1.3 }, dur: 7 }], gu2: ['結陣', 'guard', 15, { buff: { def: 1.2 }, shield: .12, dur: 6 }],
+    he1: ['醫術', 'heal', 14, { pow: .22 }], sh1: ['調息', 'selfheal', 14, { pow: .3 }], ta1: ['挑釁', 'taunt', 14, { r: 3.5, buff: { def: 1.4 }, dur: 5 }],
+  };
+  function tplMove(id, key, name) { var t = TPL[key], o = JSON.parse(JSON.stringify(t[3])); o.name = name || t[0]; o.kind = t[1]; o.cd = t[2]; if (!o.st) o.st = /^(fire|thunder)$/.test(o.kind) ? 'int' : 'str'; o.desc = descOf(o); mv(id, o); return id; }
+  Object.keys(TPL).forEach(function (k) { tplMove('tpl_' + k, k); });
+  var POOL = {
+    gen: ['st1', 'st2', 'st3', 'st4', 'st5', 'sw1', 'sw2', 'ro1', 'ro2', 'be1', 'be2', 'ta1', 'gu1', 'ra1', 'sh1', 'pi1'],
+    cav: ['st1', 'st2', 'st4', 'ch1', 'ch2', 'pi1', 'pi2', 'sw1', 'be3', 'be1', 'ro2', 'ra2'],
+    bow: ['vo1', 'vo2', 'vo3', 'sn1', 'sn2', 'be3', 'ra1', 'gu1', 'pi2'],
+    str: ['fi1', 'fi2', 'th1', 'th2', 'cf1', 'sl1', 'sl2', 'he1', 'ra1', 'ra2', 'gu1', 'gu2'],
+  };
+  function hs(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  var SPC = { g: 'general', s: 'spear', h: 'halberd', d: 'shield', r: 'rattan', c: 'cavalry', k: 'heavycav', a: 'archer', x: 'crossbow', m: 'horsearcher', t: 'strategist', o: 'sorcerer', n: 'assassin' };
+  var FCOL = { wei: ['#3a4a6a', '#4a5a7a', '#45506a', '#3a3a5a', '#505a6a', '#424a5e'], shu: ['#3f6b3f', '#4a6a4a', '#5a6a4a', '#3a5a4a', '#4e6448', '#466a52'], wu: ['#8a3a30', '#7a4a3a', '#8a4a40', '#6a3a3a', '#7a3a36', '#844438'], qun: ['#7a6a3a', '#6a5a3a', '#5a4a3a', '#7a5a4a', '#6a6a5a', '#74603e'] };
+  // id|名|字|兵種:圖|武|統|智|速|陣營|專屬招:範本|特性(增益,特殊)
+  var G200 = [
+    'caopi|曹丕|子桓|gen:g|74|86|88|70|wei|典論:ra2|mouzhu,genius', 'caozhi|曹植|子建|str:t|40|60|94|72|wei|七步成詩:th2|suan,strategist', 'caozhang|曹彰|子文|cav:k|94|80|40|86|wei|黃鬚兒:ch1|yong,rush',
+    'caohong|曹洪|子廉|cav:c|84|80|50|76|wei|捨馬救主:gu2|bi,guardian', 'caochun|曹純|子和|cav:k|86|86|62|84|wei|虎豹騎:ch2|qi,cavcharge', 'caozhen|曹真|子丹|cav:c|84|90|70|76|wei|西拒蜀軍:gu1|tongyu,steady',
+    'caoxiu|曹休|文烈|cav:c|82|84|66|80|wei|千里駒:be3|feng,first', 'xiahouba|夏侯霸|仲權|gen:h|88|84|66|78|wei|裂陣:sw2|yong,revenge', 'xiahoushang|夏侯尚|伯仁|gen:s|80|82|70|74|wei|夷陵破襲:pi1|lin,armorbreak',
+    'lidian|李典|曼成|gen:s|80|86|78|72|wei|識破伏兵:gu1|tongyu,steady', 'manchong|滿寵|伯寧|gen:d|76|90|86|66|wei|合肥新城:gu2|cheng,iron', 'chengyu|程昱|仲德|str:t|50|80|92|66|wei|十面埋伏:sl2|suan,strategist',
+    'xunyou|荀攸|公達|str:t|40|78|95|64|wei|奇策十二:cf1|mouzhu,genius', 'liuye|劉曄|子揚|str:t|40|70|92|66|wei|霹靂車:th1|suan,first', 'jiangji|蔣濟|子通|str:t|40|78|90|64|wei|料敵:sl1|mouzhu,strategist',
+    'chenqun|陳群|長文|str:t|30|76|90|62|wei|九品官人:gu1|renzheng,medic', 'zhongyao|鍾繇|元常|str:t|30|80|88|60|wei|鎮撫關中:he1|renzheng,regen', 'zhonghui|鍾會|士季|str:t|60|88|94|72|wei|伐蜀:fi1|suan,genius',
+    'dengai|鄧艾|士載|gen:s|86|94|90|76|wei|偷渡陰平:ch1|shan,first', 'haozhao|郝昭|伯道|bow:x|78|90|80|64|wei|陳倉固守:gu2|cheng,iron', 'wangshuang|王雙|子全|gen:h|92|70|30|74|wei|流星錘:sn1|yong,stunhit',
+    'wenpin|文聘|仲業|gen:s|84|86|70|70|wei|江夏鐵壁:gu1|shui,counter', 'zangba|臧霸|宣高|gen:g|86|84|60|76|wei|泰山之寇:be1|yong,backwater', 'guohuai|郭淮|伯濟|cav:c|80|88|80|74|wei|雍涼都督:ra2|tongyu,steady',
+    'simashi|司馬師|子元|gen:g|78|90|90|68|wei|平淮南:ro2|mouzhu,press', 'simazhao|司馬昭|子上|str:t|70|90|92|70|wei|路人皆知:sl2|tongyu,genius', 'wangji|王基|伯輿|gen:s|80|86|84|70|wei|據守南頓:gu1|bi,counter',
+    'guanqiujian|毌丘儉|仲恭|cav:c|84|86|76|78|wei|遠征東北:ch2|xue,rush', 'zhugedan|諸葛誕|公休|gen:g|80|84|78|70|wei|壽春死士:ra1|chang,revenge', 'niujin|牛金||gen:h|86|74|40|72|wei|單騎突圍:ch1|yong,undying',
+    'wenqin|文欽|仲若|cav:k|86|78|50|78|wei|夜襲敵營:ch1|yong,crit', 'zhenji|甄姬||str:n|40|64|86|80|wei|洛神:cf1|suan,evade', 'wangyi|王異||bow:x|70|72|82|82|wei|九陣之守:vo3|gong,frost',
+    'xinxianying|辛憲英||str:t|30|66|94|66|wei|洞察:sl2|mouzhu,strategist',
+    'zhangbao|張苞||gen:s|88|76|50|80|shu|丈八矛:pi1|yong,crit', 'guanxing|關興|安國|gen:g|86|80|64|80|shu|偃月斬:st2|yong,revenge', 'guansuo|關索||gen:s|84|74|60|86|shu|南征槍:sw1|feng,double',
+    'guanyinping|關銀屏||gen:s|80|74|64|86|shu|銀屏槍:pi2|feng,evade', 'zhangxingcai|張星彩||gen:s|78|78|70|84|shu|槍舞:sw1|bi,guardian', 'maliang|馬良|季常|str:t|30|74|92|66|shu|白眉:he1|renzheng,medic',
+    'masu|馬謖|幼常|str:t|50|70|90|68|shu|攻心為上:cf1|suan,strategist', 'jiangwan|蔣琬|公琰|str:t|40|84|88|62|shu|社稷之器:gu2|renzheng,regen', 'feiyi|費禕|文偉|str:t|40|80|90|66|shu|調和:ra2|mouzhu,genius',
+    'dongyun|董允|休昭|str:t|30|76|86|60|shu|正色:sl2|tongyu,steady', 'huangquan|黃權|公衡|bow:a|70|84|84|68|shu|據守巴西:gu1|shan,iron', 'liyan|李嚴|正方|gen:g|80|86|80|68|shu|督運:ra1|chang,steady',
+    'wuyi|吳懿|子遠|cav:c|80|84|70|74|shu|關中督:ch2|qi,cavcharge', 'wuban|吳班|元雄|bow:a|78|78|60|74|shu|夷陵先鋒:vo1|gong,first', 'liaohua|廖化|元儉|gen:h|80|80|60|72|shu|蜀中先鋒:be1|chang,undying',
+    'zhoucang|周倉||gen:h|86|66|40|74|shu|扛刀:st1|bi,guardian', 'mizhu|糜竺|子仲|str:t|30|70|78|60|shu|散財助軍:he1|renzheng,medic', 'jianyong|簡雍|憲和|str:t|30|60|82|66|shu|說降:cf1|suan,evade',
+    'sunqian|孫乾|公祐|str:t|30|64|82|64|shu|出使:sl1|mouzhu,steady', 'yiji|伊籍|機伯|str:t|30|62|84|66|shu|諫言:gu2|tongyu,guardian', 'chendao|陳到|叔至|gen:d|86|86|60|76|shu|白毦兵:gu2|bi,counter',
+    'zhangyi|張翼|伯恭|gen:s|82|84|66|72|shu|鎮南:pi1|tongyu,backwater', 'zhangni|張嶷|伯岐|gen:s|84|84|72|76|shu|平定南中:st3|lin,stunhit', 'mazhong|馬忠|德信|bow:a|80|84|70|74|shu|伏兵射:sn1|lin,archer',
+    'dengzhi|鄧芝|伯苗|str:t|60|80|84|68|shu|使吳:ra1|renzheng,steady', 'liufeng|劉封||gen:s|84|76|50|78|shu|上庸:be2|yong,fury', 'mengda|孟達|子度|gen:g|80|78|76|74|shu|反覆:cf1|suan,evade',
+    'huojun|霍峻|仲邈|gen:d|78|88|72|66|shu|葭萌死守:gu1|cheng,iron', 'huoyi|霍弋|紹先|gen:s|80|84|74|70|shu|安南:ra2|tongyu,regen', 'liushan|劉禪|公嗣|str:t|30|70|70|60|shu|樂不思蜀:he1|renzheng,undying',
+    'yangyi|楊儀|威公|str:t|40|70|86|64|shu|退軍:sl1|suan,first', 'zhugezhan|諸葛瞻|思遠|str:t|60|76|84|68|shu|綿竹:fi1|huo,revenge', 'fuqian|傅僉||gen:h|86|80|60|76|shu|死戰:be2|yong,backwater',
+    'xushu|徐庶|元直|str:t|70|82|92|72|shu|擊劍任俠:th2|suan,crit',
+    'daqiao|大喬||str:n|30|60|84|76|wu|國色:he1|renzheng,medic', 'xiaoqiao|小喬||str:n|30|60|86|80|wu|天香:fi1|huo,evade', 'zhugejin|諸葛瑾|子瑜|str:t|40|80|88|62|wu|調停:gu2|tongyu,steady',
+    'zhugeke|諸葛恪|元遜|str:t|60|84|92|70|wu|東興:fi1|suan,genius', 'zhangzhao|張昭|子布|str:t|30|80|92|56|wu|內政:gu1|renzheng,iron', 'zhanghong|張紘|子綱|str:t|30|72|90|60|wu|建議:ra2|mouzhu,steady',
+    'guyong|顧雍|元歎|str:t|30|80|88|58|wu|丞相:he1|renzheng,regen', 'buzhi|步騭|子山|str:t|50|80|86|64|wu|交州:sl1|tongyu,strategist', 'yufan|虞翻|仲翔|str:t|40|70|90|66|wu|易學:th1|suan,strategist',
+    'kanze|闞澤|德潤|str:t|30|66|88|62|wu|獻詐降書:cf1|mouzhu,genius', 'zhuran|朱然|義封|bow:x|82|86|76|74|wu|江陵固守:vo2|cheng,iron', 'zhuhuan|朱桓|休穆|gen:g|86|86|72|78|wu|濡須:ro2|shui,counter',
+    'panzhang|潘璋|文珪|gen:h|86|80|60|76|wu|伏擒:st4|yong,execute', 'handang|韓當|義公|bow:m|84|82|60|80|wu|弓騎:vo1|gong,archer', 'jiangqin|蔣欽|公奕|gen:g|84|80|62|78|wu|水軍先鋒:st1|shui,double',
+    'chenwu|陳武|子烈|gen:g|86|78|56|78|wu|死戰:be1|yong,revenge', 'dongxi|董襲|元代|gen:g|86|76|56|76|wu|斷纜:st3|shui,stunhit', 'heqi|賀齊|公苗|gen:g|82|86|72|76|wu|平山越:ra1|shan,press',
+    'quancong|全琮|子璜|cav:c|80|84|72|76|wu|芍陂:ch2|tongyu,steady', 'lvfan|呂範|子衡|str:t|60|82|82|66|wu|節度:gu1|bi,steady', 'lukang|陸抗|幼節|str:t|70|92|92|70|wu|西陵:fi2|cheng,strategist',
+    'luji|陸績|公紀|str:t|30|60|88|58|wu|懷橘:he1|renzheng,regen', 'zhuzhi|朱治|君理|gen:g|78|84|74|70|wu|吳郡:gu1|tongyu,guardian', 'sunshao|孫韶|公禮|bow:a|80|82|68|76|wu|廣陵:vo1|gong,first',
+    'sunhuan|孫桓|叔武|gen:s|82|80|70|80|wu|夷陵追擊:ch1|feng,rush', 'sunyi|孫翊|叔弼|gen:g|86|76|50|82|wu|勇烈:be2|yong,fury', 'sundeng|孫登|子高|str:t|50|76|84|66|wu|太子:ra1|renzheng,medic',
+    'liuzan|留贊|正明|gen:g|84|80|60|70|wu|狂歌:ro1|yong,backwater', 'lvdai|呂岱|定公|gen:g|80|84|76|70|wu|鎮交州:ra2|chang,regen', 'wucan|吾粲|孔休|str:t|40|70|82|62|wu|直言:sl2|tongyu,steady',
+    'luotong|駱統|公緒|str:t|40|72|84|62|wu|進諫:gu2|renzheng,guardian', 'lingcao|凌操||gen:g|86|76|50|80|wu|破虜先登:ch1|yong,first', 'zhoufang|周魴|子魚|str:t|50|76|88|66|wu|斷髮賺敵:cf1|suan,genius',
+    'bulianshi|步練師||str:n|30|60|82|72|wu|淑德:he1|renzheng,regen',
+    'yuanshu|袁術|公路|gen:g|70|82|66|62|qun|仲家帝:ra1|chang,press', 'liubiao|劉表|景升|str:t|50|80|84|60|qun|荊州牧:gu1|renzheng,regen', 'liuzhang|劉璋|季玉|str:t|30|70|70|58|qun|益州牧:gu1|renzheng,steady',
+    'zhanglu|張魯|公祺|str:o|40|78|82|60|qun|五斗米:he1|renzheng,medic', 'zhangbaoh|張寶||str:o|50|76|86|66|qun|地公將軍:th1|suan,strategist', 'zhangliang|張梁||str:o|70|80|78|66|qun|人公將軍:th2|tongyu,undying',
+    'guanhai|管亥||gen:h|88|70|30|74|qun|黃巾猛將:st1|yong,fury', 'hejin|何進|遂高|gen:g|70|80|50|60|qun|大將軍:ra1|chang,press', 'luzhi|盧植|子幹|str:t|70|88|88|66|qun|海內大儒:sl2|tongyu,strategist',
+    'huangfusong|皇甫嵩|義真|cav:c|80|92|82|72|qun|火破黃巾:fi1|huo,steady', 'zhujun|朱儁|公偉|gen:g|80|88|76|70|qun|圍城:gu1|cheng,counter', 'dingyuan|丁原|建陽|cav:c|80|82|56|74|qun|并州騎:ch2|qi,rush',
+    'lijue|李傕|稚然|cav:k|84|76|50|74|qun|長安之亂:ro2|yong,drain', 'guosi|郭汜|阿多|cav:k|84|74|40|74|qun|劫掠:st5|yong,drain', 'zhangji|張濟||cav:c|80|80|56|74|qun|驃騎:ch2|qi,steady',
+    'zhangxiu|張繡||cav:c|86|82|66|80|qun|北地槍王:pi1|qi,counter', 'huche|胡車兒||gen:g|86|60|40|80|qun|盜戟:st3|feng,evade', 'hansui|韓遂|文約|cav:c|80|84|78|76|qun|西涼聯軍:ra2|qi,steady',
+    'yanxingx|閻行|彥明|cav:k|88|78|60|80|qun|矛刺:pi2|yong,crit', 'shenpei|審配|正南|str:t|60|86|84|62|qun|死守鄴城:gu2|cheng,iron', 'tianfeng|田豐|元皓|str:t|40|72|95|58|qun|剛而犯上:th2|suan,strategist',
+    'jushou|沮授|公與|str:t|40|80|94|60|qun|監軍:sl2|mouzhu,steady', 'xuyou|許攸|子遠|str:t|30|60|90|66|qun|夜襲烏巢:fi1|huo,genius', 'fengji|逢紀|元圖|str:t|30|66|84|62|qun|讒言:cf1|suan,strategist',
+    'guotu|郭圖|公則|str:t|30|62|82|62|qun|離間:cf1|mouzhu,evade', 'zhangyan|張燕||gen:g|84|80|62|90|qun|飛燕:be3|feng,evade', 'kongrong|孔融|文舉|str:t|30|64|88|60|qun|讓梨:he1|renzheng,regen',
+    'taoqian|陶謙|恭祖|str:t|40|74|76|58|qun|讓徐州:gu1|renzheng,guardian', 'liuyao|劉繇|正禮|gen:g|70|76|70|66|qun|揚州刺史:gu1|tongyu,steady', 'yanbaihu|嚴白虎||gen:g|82|70|40|74|qun|東吳德王:be2|yong,fury',
+    'wangyun|王允|子師|str:t|30|70|92|60|qun|連環之計:cf1|suan,strategist', 'caiyan|蔡琰|文姬|str:n|30|60|90|68|qun|胡笳十八拍:sl1|mouzhu,medic', 'simahui|司馬徽|德操|str:o|30|70|96|64|qun|水鏡:gu2|suan,genius',
+    'yuji|于吉||str:o|30|66|94|70|qun|太平青領道:th1|chang,undying',
+  ];
+  var NEW2 = G200.map(function (line, idx) {
+    var p = line.split('|'), tp = p[3].split(':'), sig = p[9].split(':'), tr = p[10].split(','), id = p[0], type = tp[0];
+    var sigId = tplMove(id + '_sig', sig[1], sig[0]), used = [TPL[sig[1]][1]], moves = [sigId], pool = POOL[type].slice(), h = hs(id);
+    while (moves.length < 4 && pool.length) { var k = pool.splice(h % pool.length, 1)[0]; h = Math.imul(h ^ (h >>> 13), 2654435761) >>> 0; if (used.indexOf(TPL[k][1]) >= 0) continue; used.push(TPL[k][1]); moves.push('tpl_' + k); }
+    return { id: id, name: p[1], zi: p[2], type: type, sp: SPC[tp[1]], str: +p[4], lead: +p[5], int: +p[6], agi: +p[7], fac: p[8], col: FCOL[p[8]][idx % 6], moves: moves, tb: tr[0], ts: tr[1] };
+  });
+
+  // ════════════════ 特性：每位武將兩個（一個增益、一個特殊能力）════════════════
+  var TRB = {
+    yong: { n: '勇猛', d: '自身攻擊 +12%', self: { atk: 1.12 } }, bi: { n: '鐵壁', d: '自身防禦 +15%', self: { def: 1.15 } }, feng: { n: '疾風', d: '自身速度 +18%', self: { spd: 1.18 } },
+    suan: { n: '神算', d: '自身招式冷卻 −12%', self: { cd: .88 } }, chang: { n: '長生', d: '自身兵力 +15%', self: { hp: 1.15 } }, gong: { n: '強弓', d: '自身遠程傷害 +15%', self: { ranged: 1.15 } },
+    huo: { n: '火神', d: '自身火計類招式 ×1.3', self: { fire: 1.3 } }, qi: { n: '騎神', d: '自身攻擊 +6%、速度 +10%', self: { atk: 1.06, spd: 1.1 } },
+    tongyu: { n: '統御', d: '全軍防禦 +6%', team: { def: 1.06 } }, mouzhu: { n: '謀主', d: '全軍招式冷卻 −6%', team: { cd: .94 } }, renzheng: { n: '仁政', d: '全軍兵力 +6%', team: { hp: 1.06 } },
+    shui: { n: '水戰', d: '江河：自身攻擊 +20%、防禦 +10%（其他地形攻擊 +4%）', terr: 'river', self: { atk: 1.2, def: 1.1 }, base: { atk: 1.04 } },
+    shan: { n: '山戰', d: '山地：自身攻擊 +20%、防禦 +10%（其他地形攻擊 +4%）', terr: 'hill', self: { atk: 1.2, def: 1.1 }, base: { atk: 1.04 } },
+    lin: { n: '林戰', d: '森林：自身攻擊 +20%、防禦 +10%（其他地形攻擊 +4%）', terr: 'forest', self: { atk: 1.2, def: 1.1 }, base: { atk: 1.04 } },
+    xue: { n: '雪戰', d: '雪原：自身攻擊 +20%、速度 +15%（其他地形攻擊 +4%）', terr: 'snow', self: { atk: 1.2, spd: 1.15 }, base: { atk: 1.04 } },
+    cheng: { n: '守城', d: '城池：自身防禦 +25%、攻擊 +10%（其他地形防禦 +5%）', terr: 'city', self: { def: 1.25, atk: 1.1 }, base: { def: 1.05 } },
+  };
+  var TRS = {
+    counter: { n: '反擊', d: '受到近戰普攻時，30% 機率立刻反擊' }, drain: { n: '吸血', d: '普攻傷害的 15% 回復兵力' }, double: { n: '連擊', d: '普攻 25% 機率再打一次' },
+    undying: { n: '不屈', d: '一場一次：兵力將盡時回復 35%' }, first: { n: '先手', d: '開戰時招式立刻可以施放' }, armorbreak: { n: '破軍', d: '普攻 25% 機率讓敵人「破甲」3 秒' },
+    press: { n: '威壓', d: '身邊 2 格內的敵人傷害 −10%' }, fury: { n: '奮戰', d: '兵力越少攻擊越高（最多 +35%）' }, backwater: { n: '背水', d: '兵力低於 40% 時攻擊 +25%、速度 +15%' },
+    evade: { n: '閃避', d: '15% 機率閃過普攻' }, crit: { n: '會心', d: '會心機率 +12%，會心傷害 ×2' }, flameblade: { n: '灼刃', d: '普攻 20% 機率讓敵人「灼燒」3 秒' },
+    frost: { n: '寒鋒', d: '普攻 25% 機率讓敵人「緩速」2 秒' }, stunhit: { n: '震擊', d: '普攻 12% 機率讓敵人「暈眩」0.8 秒' }, medic: { n: '神醫', d: '每 6 秒替兵力最低的隊友回復 5%' },
+    cavcharge: { n: '鐵騎', d: '突進、貫穿類招式 ×1.3' }, archer: { n: '箭神', d: '箭雨、狙擊類招式 ×1.3' }, strategist: { n: '軍略', d: '施加的狀態持續時間 ×1.3' },
+    steady: { n: '沉著', d: '自己被暈眩、混亂的時間減半' }, execute: { n: '斬將', d: '對兵力 35% 以下的敵人傷害 ×1.3' }, revenge: { n: '復仇', d: '每有一名隊友倒下，攻擊 +15%' },
+    regen: { n: '回春', d: '每秒回復 0.6% 兵力' }, guardian: { n: '護主', d: '每 10 秒替兵力最低的隊友加上 8% 護盾' }, genius: { n: '鬼才', d: '施放招式後，另一招冷卻減少 3 秒' },
+    rush: { n: '突陣', d: '開戰 6 秒內速度 +40%、攻擊 +10%' }, thorns: { n: '荊棘', d: '反彈受到傷害的 15%' }, iron: { n: '金剛', d: '受到的招式傷害 −20%' },
+  };
+  var TR64 = {
+    lvbu: 'yong,crit', guanyu: 'yong,execute', zhangfei: 'yong,press', zhaoyun: 'feng,undying', machao: 'qi,fury', huangzhong: 'gong,archer', dianwei: 'bi,guardian', xuchu: 'bi,counter',
+    zhangliao: 'qi,rush', xiahoudun: 'chang,thorns', ganning: 'shui,double', taishici: 'gong,first', sunce: 'yong,backwater', zhouyu: 'huo,strategist', zhuge: 'mouzhu,genius', simayi: 'suan,steady',
+    caocao: 'tongyu,press', xiahouyuan: 'feng,first', xuhuang: 'bi,armorbreak', zhanghe: 'feng,evade', yujin: 'tongyu,steady', yuejin: 'yong,first', caoren: 'cheng,iron', pangde: 'yong,undying',
+    guojia: 'suan,genius', xunyu: 'mouzhu,strategist', jiaxu: 'suan,strategist', liubei: 'renzheng,medic', weiyan: 'yong,fury', jiangwei: 'tongyu,genius', pangtong: 'huo,strategist', fazheng: 'suan,execute',
+    madai: 'qi,evade', guanping: 'bi,revenge', huangyueying: 'gong,archer', wangping: 'shan,steady', yanyan: 'chang,undying', sunjian: 'yong,rush', sunquan: 'renzheng,steady', luxun: 'huo,genius',
+    lvmeng: 'suan,first', huanggai: 'huo,thorns', zhoutai: 'chang,undying', lusu: 'tongyu,medic', lingtong: 'feng,revenge', chengpu: 'tongyu,armorbreak', sunshangxiang: 'gong,double', xusheng: 'shui,archer',
+    dingfeng: 'xue,backwater', dongzhuo: 'chang,drain', yuanshao: 'tongyu,press', yanliang: 'yong,crit', wenchou: 'yong,double', huaxiong: 'yong,execute', diaochan: 'suan,evade', zhangjiao: 'mouzhu,medic',
+    gaoshun: 'bi,armorbreak', chengong: 'suan,strategist', gongsunzan: 'qi,cavcharge', menghuo: 'chang,undying', zhurong: 'huo,flameblade', mateng: 'qi,cavcharge', zuoci: 'suan,evade', huatuo: 'renzheng,medic',
+  };
+
   // 招式強化：冷卻加倍，但威力、持續時間、增益幅度都變強；說明文字裡的數字跟著改
   var CD_X = 2, POW_X = 1.75, HEAL_X = 1.6, DUR_X = 1.4, BUF_X = 1.6, SHD_X = 1.7;
   Object.keys(MV).forEach(function (id) {
@@ -225,7 +346,11 @@
     { id: 'zhuge', name: '諸葛亮', zi: '孔明', type: 'str', str: 40, lead: 92, int: 100, agi: 72, col: '#b8b2a0', fac: 'shu', moves: ['dongfeng', 'bazhen', 'kongcheng', 'huoji'] },
     { id: 'simayi', name: '司馬懿', zi: '仲達', type: 'str', str: 60, lead: 96, int: 98, agi: 70, col: '#3a3a50', fac: 'wei', moves: ['yingshi', 'tianlei', 'yinren', 'qimou'] },
   ];
-  GENS.push.apply(GENS, NEWG);
+  var TROOP = {'lvbu': 0.77, 'guanyu': 0.84, 'zhangfei': 0.89, 'zhaoyun': 0.75, 'machao': 0.89, 'huangzhong': 0.75, 'xuchu': 1.05, 'zhangliao': 0.91, 'xiahoudun': 0.86, 'ganning': 0.86, 'taishici': 0.85, 'sunce': 0.85, 'zhouyu': 0.79, 'zhuge': 0.79, 'simayi': 0.82, 'caocao': 0.88, 'xiahouyuan': 0.83, 'xuhuang': 1.08, 'yujin': 1.03, 'yuejin': 1.1, 'caoren': 1.01, 'pangde': 0.83, 'guojia': 0.74, 'xunyu': 1.07, 'jiaxu': 0.87, 'liubei': 0.73, 'weiyan': 0.93, 'jiangwei': 0.69, 'pangtong': 0.73, 'fazheng': 1.08, 'madai': 1.08, 'guanping': 1.04, 'huangyueying': 1.24, 'wangping': 0.95, 'yanyan': 0.96, 'sunquan': 0.78, 'luxun': 0.77, 'lvmeng': 0.99, 'huanggai': 0.8, 'zhoutai': 0.72, 'lusu': 0.83, 'lingtong': 1.06, 'chengpu': 0.92, 'sunshangxiang': 0.85, 'xusheng': 0.84, 'dingfeng': 1.06, 'yanliang': 1.02, 'wenchou': 0.97, 'huaxiong': 0.91, 'diaochan': 0.96, 'zhangjiao': 0.66, 'gaoshun': 0.93, 'chengong': 1.22, 'gongsunzan': 0.92, 'menghuo': 0.93, 'zhurong': 0.89, 'mateng': 0.99, 'zuoci': 1.17, 'huatuo': 0.78, 'caopi': 0.92, 'caozhi': 1.66, 'caozhang': 0.93, 'caohong': 1.11, 'caochun': 1.06, 'caozhen': 0.91, 'caoxiu': 0.95, 'xiahouba': 0.94, 'xiahoushang': 1.12, 'lidian': 1.13, 'manchong': 0.8, 'chengyu': 1.19, 'xunyou': 1.16, 'liuye': 0.86, 'jiangji': 0.88, 'chenqun': 0.75, 'zhongyao': 0.93, 'zhonghui': 0.66, 'haozhao': 1.14, 'wangshuang': 1.22, 'wenpin': 1.22, 'zangba': 1.12, 'guohuai': 0.97, 'simashi': 1.01, 'simazhao': 1.26, 'wangji': 1.05, 'zhugedan': 1.04, 'niujin': 1.12, 'wenqin': 1.12, 'zhenji': 1.23, 'wangyi': 1.16, 'xinxianying': 1.28, 'zhangbao': 1.09, 'guanxing': 0.91, 'guansuo': 1.09, 'guanyinping': 1.17, 'zhangxingcai': 1.11, 'maliang': 1.01, 'masu': 0.84, 'jiangwan': 1.07, 'feiyi': 1.4, 'dongyun': 1.33, 'huangquan': 1.1, 'liyan': 0.98, 'wuyi': 1.17, 'wuban': 0.93, 'liaohua': 0.87, 'zhoucang': 1.22, 'mizhu': 0.68, 'jianyong': 1.16, 'sunqian': 1.71, 'yiji': 1.25, 'chendao': 1.04, 'zhangyi': 1.04, 'zhangni': 0.96, 'mazhong': 0.76, 'dengzhi': 0.74, 'liufeng': 1.12, 'mengda': 1.17, 'huojun': 1.22, 'huoyi': 1.01, 'liushan': 1.28, 'yangyi': 1.21, 'zhugezhan': 1.15, 'xushu': 0.91, 'daqiao': 1.32, 'xiaoqiao': 0.95, 'zhugejin': 0.91, 'zhugeke': 1.34, 'zhangzhao': 1.04, 'zhanghong': 1.32, 'guyong': 1.07, 'buzhi': 0.94, 'yufan': 1.14, 'kanze': 1.09, 'zhuran': 0.97, 'zhuhuan': 1.03, 'panzhang': 1.12, 'handang': 0.81, 'jiangqin': 1.08, 'chenwu': 1.07, 'dongxi': 1.07, 'heqi': 0.95, 'quancong': 0.94, 'lvfan': 1.52, 'lukang': 0.68, 'luji': 1.4, 'zhuzhi': 1.07, 'sunshao': 0.98, 'sunhuan': 1.12, 'sunyi': 1.15, 'sundeng': 0.9, 'liuzan': 1.04, 'lvdai': 0.95, 'wucan': 1.06, 'luotong': 1.13, 'lingcao': 1.04, 'zhoufang': 1.37, 'bulianshi': 1.22, 'yuanshu': 1.01, 'liubiao': 0.95, 'liuzhang': 1.6, 'zhanglu': 1.01, 'zhangbaoh': 0.9, 'zhangliang': 0.97, 'guanhai': 1.09, 'hejin': 1.18, 'luzhi': 0.88, 'huangfusong': 0.9, 'zhujun': 1.09, 'dingyuan': 1.13, 'lijue': 1.06, 'guosi': 1.04, 'zhangji': 1.06, 'zhangxiu': 0.9, 'huche': 1.28, 'hansui': 1.03, 'yanxingx': 1.06, 'shenpei': 1.44, 'tianfeng': 1.57, 'jushou': 1.29, 'xuyou': 0.85, 'fengji': 1.69, 'guotu': 1.55, 'zhangyan': 1.08, 'taoqian': 0.77, 'liuyao': 1.41, 'yanbaihu': 1.15, 'wangyun': 1.35, 'caiyan': 0.91, 'simahui': 0.84, 'yuji': 0.77};
+  GENS.push.apply(GENS, NEWG); GENS.push.apply(GENS, NEW2);
+  GENS.forEach(function (x) { if (TROOP[x.id]) x.tp = TROOP[x.id]; if (!x.tb) { var t = (TR64[x.id] || 'yong,first').split(','); x.tb = t[0]; x.ts = t[1]; } });
+  // 兵力：名氣大的武將帶的兵少一點，讓兩百人都有機會（數值由 tools/dueltune 跑出來）
+  function troops(x) { return Math.round((1400 + x.lead * 17 + x.str * 6) * TYPE[x.type].hp * (x.tp || 1)); }
   function spr(x) { return x.sp || TYPE[x.type].sprite; }
   var GBY = {}; GENS.forEach(function (g) { GBY[g.id] = g; });
   var TYPE = {
@@ -286,6 +411,26 @@
     { name: '方外奇人', ids: ['zhangjiao', 'zuoci', 'huatuo'], need: 2, desc: '2 人以上：招式冷卻 −15%', fn: function () { return { cd: .85 }; } },
     { name: '人中呂布', ids: ['lvbu'], need: 1, desc: '呂布自身攻擊 +12%（只對呂布）', self: 'lvbu', fn: function () { return { atk: 1.12 }; } },
   ];
+  function addIds(name, ids) { BONDS.forEach(function (b) { if (b.name === name) ids.forEach(function (i) { if (b.ids.indexOf(i) < 0) b.ids.push(i); }); }); }
+  addIds('曹氏宗親', ['caopi', 'caozhang', 'caohong', 'caochun', 'caozhen', 'caoxiu', 'xiahouba', 'xiahoushang']);
+  addIds('魏國謀臣', ['chengyu', 'xunyou', 'liuye', 'jiangji', 'chenqun', 'zhonghui', 'xinxianying']);
+  addIds('蜀漢後繼', ['zhangbao', 'guanxing', 'guansuo', 'guanyinping', 'zhangxingcai', 'liaohua', 'zhangyi', 'zhangni', 'mazhong', 'huoyi', 'fuqian', 'zhugezhan']);
+  addIds('孫氏三代', ['sunyi', 'sunshao', 'sunhuan', 'sundeng']);
+  addIds('江表虎臣', ['chenwu', 'dongxi', 'panzhang', 'handang', 'jiangqin', 'zhuran', 'zhuhuan', 'lingcao']);
+  addIds('河北雙雄', ['shenpei', 'tianfeng', 'jushou', 'xuyou', 'fengji', 'guotu']);
+  addIds('西涼鐵騎', ['hansui', 'yanxingx']);
+  addIds('董卓之亂', ['lijue', 'guosi', 'zhangji', 'zhangxiu']);
+  addIds('方外奇人', ['yuji', 'simahui']);
+  BONDS.splice(BONDS.length - 1, 0,
+    { name: '黃巾三兄弟', ids: ['zhangjiao', 'zhangbaoh', 'zhangliang'], need: 2, desc: '2 人以上：攻擊 +8%、兵力 +8%', fn: function () { return { atk: 1.08, hp: 1.08 }; } },
+    { name: '銅雀二喬', ids: ['daqiao', 'xiaoqiao'], need: 2, desc: '大喬、小喬同隊：招式冷卻 −12%', fn: function () { return { cd: .88 }; } },
+    { name: '司馬一門', ids: ['simayi', 'simashi', 'simazhao'], need: 2, desc: '2 人以上：攻擊 +8%、防禦 +8%', fn: function () { return { atk: 1.08, def: 1.08 }; } },
+    { name: '伐蜀雙雄', ids: ['dengai', 'zhonghui'], need: 2, desc: '鄧艾、鍾會同隊：速度 +12%', fn: function () { return { spd: 1.12 }; } },
+    { name: '水鏡門生', ids: ['simahui', 'zhuge', 'pangtong', 'xushu'], need: 2, desc: '2 人以上：招式冷卻 −10%', fn: function () { return { cd: .9 }; } },
+    { name: '東吳文臣', ids: ['zhangzhao', 'zhanghong', 'guyong', 'buzhi', 'yufan', 'kanze', 'zhugejin', 'lusu'], need: 2, desc: '2 人以上：兵力 +8%', fn: function () { return { hp: 1.08 }; } },
+    { name: '蜀漢四相', ids: ['zhuge', 'jiangwan', 'feiyi', 'dongyun'], need: 2, desc: '2 人以上：防禦 +10%', fn: function () { return { def: 1.1 }; } },
+    { name: '漢末名將', ids: ['luzhi', 'huangfusong', 'zhujun'], need: 2, desc: '2 人以上：攻擊 +10%', fn: function () { return { atk: 1.1 }; } }
+  );
   function bondsOf(ids) {
     var out = [];
     BONDS.forEach(function (b) { var n = b.ids.filter(function (i) { return ids.indexOf(i) >= 0; }).length; if (n >= b.need) out.push({ b: b, n: n, mod: b.fn(n) }); });
@@ -314,6 +459,7 @@
       sec.innerHTML = '<canvas id="duel-cv" width="960" height="540"></canvas><div id="duel-ui"></div>';
       document.body.appendChild(sec);
       $('duel-ui').addEventListener('click', onClick);
+      $('duel-ui').addEventListener('input', function (ev) { if (ev.target.id !== 'dsearch') return; Q.q = ev.target.value.trim(); var pos = ev.target.selectionStart; ui(); var el = $('dsearch'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
     }
     cv = $('duel-cv'); g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
     $('duel').hidden = false; $('title').hidden = true;
@@ -406,6 +552,8 @@
     if (F.beats === foe.form) mul({ atk: 1.1, move: 1.0 });
     var ty = m.g.type; if (T[ty]) mul(T[ty]); if (T.all) mul(T.all); if (T.wu && m.g.fac === 'wu') mul(T.wu); if (T.fire) md.fire *= T.fire;
     bondsOf(side.team.map(function (x) { return x.g.id; })).forEach(function (b) { if (!b.b.self || b.b.self === m.g.id) mul(b.mod); });
+    var tb = TRB[m.g.tb]; if (tb && tb.self) { if (!tb.terr || tb.terr === tk) mul(tb.self); else if (tb.base) mul(tb.base); }
+    side.team.forEach(function (x) { var t2 = TRB[x.g.tb]; if (t2 && t2.team) mul(t2.team); });
     return md;
   }
   function makeUnits() {
@@ -414,7 +562,7 @@
       var foe = s === 0 ? Q.ai : Q.my, F = FORMS[side.form];
       side.team.forEach(function (m, i) {
         var x = m.g, ty = TYPE[x.type], md = modsFor(side, foe, m);
-        var hp = (1400 + x.lead * 17 + x.str * 6) * ty.hp * md.hp;
+        var tp = x.tp || 1, hp = troops(x) * md.hp; md.atk *= Math.sqrt(tp);
         var p = F.pos[i], fx = s === 0 ? 10 - p[0] : 22 + p[0], fy = 9 + p[1] * (s === 0 ? 1 : 1);
         Q.units.push({
           g: x, side: s, slot: i, x: fx, y: fy, hx: fx, hy: fy, hp: hp, max: hp, md: md, ty: ty,
@@ -426,9 +574,16 @@
         });
       });
     });
+    Q.units.forEach(function (u) {
+      u.tr = {}; u.tr[u.g.ts] = 1; u.medT = 3; u.guardT = 5;
+      if (u.tr.first) u.moves.forEach(function (m) { m.t = .4; });
+      if (u.tr.rush) u.buf.push({ k: { spd: 1.4, atk: 1.1 }, t: 6 });
+    });
     Q.units.forEach(function (u) { u.sp = spr(u.g); u.img = [S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 0, false), S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 1, false), S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 0, true), S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 1, true)]; u.hurt = [S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 0, false, '#a83a2a'), S.spriteImg(u.sp, { a: u.g.col, b: '#c8a858' }, 0, true, '#a83a2a')]; });
     initFacs(); buildField();
   }
+  function trAtk(u) { var m = 1; if (u.tr.fury) m *= 1 + .35 * (1 - u.hp / u.max); if (u.tr.backwater && u.hp < u.max * .4) m *= 1.25; return m; }
+  function trSpd(u) { return u.tr.backwater && u.hp < u.max * .4 ? 1.15 : 1; }
   function alive(s) { return Q.units.filter(function (u) { return u.side === s && u.hp > 0; }); }
   function foesOf(u) { return Q.units.filter(function (v) { return v.side !== u.side && v.hp > 0; }); }
   function alliesOf(u) { return Q.units.filter(function (v) { return v.side === u.side && v.hp > 0; }); }
@@ -446,18 +601,32 @@
     var d = amt * 100 / (55 + def * .7);
     if (o.int) d = amt * 100 / (60 + (t.g.int * .35 + t.g.lead * .4) * t.md.def * (stA(t, 'weak') ? .7 : 1));
     if (o.vs) for (var k in o.vs) if (k === 'low' ? t.hp < t.max * .35 : stA(t, k)) { d *= o.vs[k]; o.combo = 1; }
+    if (a.tr) {
+      if (o.normal && t.tr && t.tr.evade && Math.random() < .15) { Q.nums.push({ x: t.x, y: t.y - 1.6, txt: '閃避', t: 0, col: '#a8b8c8' }); return 0; }
+      if (a.tr.execute && t.hp < t.max * .35) d *= 1.3;
+      if (Q.units.some(function (v) { return v.hp > 0 && v.tr && v.tr.press && v.side !== a.side && dist(v, a) < 2.2; })) d *= .9;
+    }
+    if (o.skill && t.tr && t.tr.iron) d *= .8;
     d *= rnd(.9, 1.1);
     if (t.shield > 0) { var ab = Math.min(t.shield, d); t.shield -= ab; d -= ab; }
     d = Math.max(1, Math.round(d));
     t.hp -= d; a.dmg += d; t.flash = .18;
     if (o.drain && a.hp > 0) { var dr = d * o.drain; a.hp = Math.min(a.max, a.hp + dr); }
+    if (o.normal && a.tr && a.tr.drain && a.hp > 0) a.hp = Math.min(a.max, a.hp + d * .15);
+    if (t.tr && t.tr.thorns && a.tr && a !== t && !o.dot && a.hp > 0) a.hp = Math.max(1, a.hp - d * .15);
+    if (t.tr && t.tr.undying && !t.udUsed && t.hp < t.max * .2) { t.udUsed = 1; t.hp = Math.max(t.hp, 0) + t.max * .35; Q.nums.push({ x: t.x, y: t.y - 2.2, txt: '不屈！', t: 0, col: '#d8b060', big: 1 }); if (!Du.noFx) fxSelf(t, { kind: 'selfheal' }, 1.5); }
     var th = 0; t.buf.forEach(function (bb) { if (bb.k.thorns) th += bb.k.thorns; });
     if (th && a !== t && !o.dot && a.hp > 0) a.hp = Math.max(1, a.hp - d * th);
     Q.nums.push({ x: t.x + rnd(-.2, .2), y: t.y - 1.3, v: d, t: 0, big: !!o.big, combo: !!o.combo, col: o.dot ? '#c8803a' : t.side === 0 ? '#e09078' : '#e8dcb8' });
     if (o.combo) Q.nums.push({ x: t.x, y: t.y - 1.9, txt: '連攜！', t: 0, col: '#d8b060' });
     if (!o.dot && Q.facs && !o.fac) powderCheck(t.x, t.y, .2);
     if (!o.dot) { var dir = t.x > a.x ? 1 : -1; t.kx = (o.knock || .18) * dir; }
-    if (t.hp <= 0) { t.hp = 0; t.dead = 1; Q.fx.push({ k: 'puff', x: t.x, y: t.y, t: 0, life: .6 }); sfx('die'); }
+    if (t.hp <= 0) {
+      t.hp = 0; t.dead = 1; Q.fx.push({ k: 'puff', x: t.x, y: t.y, t: 0, life: .6 }); sfx('die');
+      Q.units.forEach(function (v) { if (v.hp > 0 && v.side === t.side && v.tr && v.tr.revenge) { v.buf.push({ k: { atk: 1.15 }, t: 999 }); Q.nums.push({ x: v.x, y: v.y - 2, txt: '復仇', t: 0, col: '#c88a6a' }); } });
+    } else if (o.normal && t.tr && t.tr.counter && a.tr && a.range < 2 && a.hp > 0 && Math.random() < .3) {
+      Q.nums.push({ x: t.x, y: t.y - 2, txt: '反擊', t: 0, col: '#c8b070' }); hit(t, a, t.g.str * 1.1 * t.md.atk, { knock: .25 });
+    }
     return d;
   }
   function applyFx(t, fx, src) {
@@ -465,6 +634,8 @@
     for (var k in fx) {
       if (k === 'stun' && t.immune > 0) continue;
       var d = fx[k]; if (k === 'burn') { t.burnSrc = src; }
+      if (src && src.tr && src.tr.strategist) d *= 1.3;
+      if (k === 'stun' && t.tr && t.tr.steady) d *= .5;
       t.st[k] = Math.max(t.st[k] || 0, d);
       Q.nums.push({ x: t.x, y: t.y - 1.6 - Object.keys(fx).indexOf(k) * .4, txt: STN[k] || k, t: 0, col: { stun: '#c8b870', weak: '#b08a70', burn: '#c87a40', slow: '#8aa0b8' }[k] || '#c8c0a8' });
     }
@@ -757,7 +928,8 @@
     var x = mvx.m, side = u.side, fs = foesOf(u), al = alliesOf(u), tk = Q.terrs[Q.round];
     var st = x.st === 'int' ? u.g.int : u.g.str;
     var base = st * (x.pow || 1) * 1.3 * u.md.atk * buf(u, 'atk') * facMod(side, 'atk') * (x.st === 'int' || x.tag === 'fire' ? facMod(side, 'magic') : 1) * u.md.move * (x.t && x.t[tk] ? x.t[tk] : 1) * (x.tag === 'fire' ? u.md.fire : 1);
-    var o = { vs: x.vs, int: x.st === 'int', big: 1, drain: x.drain };
+    base *= trAtk(u) * (u.tr.cavcharge && (x.kind === 'charge' || x.kind === 'pierce') ? 1.3 : 1) * (u.tr.archer && (x.kind === 'volley' || x.kind === 'snipe') ? 1.3 : 1);
+    var o = { vs: x.vs, int: x.st === 'int', big: 1, drain: x.drain, skill: 1 };
     u.say = { txt: x.name, t: 0 };
     u.mvAnim = .45; sfx('skill');
     var c = nearest(u, fs);
@@ -823,7 +995,7 @@
       case 'heal': al.slice().sort(function (a, b) { return a.hp / a.max - b.hp / b.max; }).slice(0, 3).forEach(function (v) { var h = v.max * x.pow; v.hp = Math.min(v.max, v.hp + h); Q.nums.push({ x: v.x, y: v.y - 1.3, v: '+' + Math.round(h), t: 0, col: '#a8c890' }); }); if (FX) fxTeam(u, al.slice().sort(function (a, b) { return a.hp / a.max - b.hp / b.max; }).slice(0, 3), x); break;
       case 'selfheal': { var h2 = u.max * x.pow; u.hp = Math.min(u.max, u.hp + h2); u.st.burn = 0; Q.nums.push({ x: u.x, y: u.y - 1.3, v: '+' + Math.round(h2), t: 0, col: '#a8c890' }); if (x.buff) u.buf.push({ k: x.buff, t: x.dur }); if (FX) fxSelf(u, x, x.dur || 1.5); break; }
       case 'taunt': fs.forEach(function (v) { if (dist(u, v) <= x.r) { v.taunt = u; v.tauntT = x.dur; } }); u.buf.push({ k: x.buff, t: x.dur }); if (FX) { fxRoar(u, { cd: 14 }); fxSelf(u, x, x.dur); } break;
-      case 'confuse': { var cc = c; fs.forEach(function (v) { if (dist(v, cc) <= x.r) { v.st.confuse = x.dur; Q.nums.push({ x: v.x, y: v.y - 1.6, txt: '混亂', t: 0, col: '#a898c0' }); } }); if (FX) { V({ k: 'circle', x: cc.x, y: cc.y, r: x.r, col: '#9080a8', life: 1.2, rev: 1 }); fxFoes(u, fs.filter(function (v) { return dist(v, cc) <= x.r; }), x); } break; }
+      case 'confuse': { var cc = c; fs.forEach(function (v) { if (dist(v, cc) <= x.r) { v.st.confuse = x.dur * (u.tr.strategist ? 1.3 : 1) * (v.tr && v.tr.steady ? .5 : 1); Q.nums.push({ x: v.x, y: v.y - 1.6, txt: '混亂', t: 0, col: '#a898c0' }); } }); if (FX) { V({ k: 'circle', x: cc.x, y: cc.y, r: x.r, col: '#9080a8', life: 1.2, rev: 1 }); fxFoes(u, fs.filter(function (v) { return dist(v, cc) <= x.r; }), x); } break; }
       case 'slowall': fs.forEach(function (v) { fx2(v); }); if (FX) fxFoes(u, fs, x); stop(.1, 9); break;
       case 'wind': u.windT = x.dur; if (FX) fxTeam(u, al, x); break;
     }
@@ -990,12 +1162,15 @@
         u.burnAcc = (u.burnAcc || 0) + dt;
         if (u.burnAcc >= .5) { u.burnAcc = 0; hit(u.burnSrc, u, u.burnSrc.g.int * .22 * bm * u.burnSrc.md.fire, { int: true, dot: 1 }); }
       }
+      if (u.tr.regen) u.hp = Math.min(u.max, u.hp + u.max * .006 * dt);
+      if (u.tr.medic && (u.medT -= dt) <= 0) { u.medT = 6; var lw = alliesOf(u).sort(function (a, b) { return a.hp / a.max - b.hp / b.max; })[0]; if (lw && lw.hp < lw.max) { lw.hp = Math.min(lw.max, lw.hp + lw.max * .05); Q.nums.push({ x: lw.x, y: lw.y - 1.3, v: '+' + Math.round(lw.max * .05), t: 0, col: '#a8c890' }); if (!Du.noFx) motes(lw.x, lw.y, 8, '#8aa878', .5); } }
+      if (u.tr.guardian && (u.guardT -= dt) <= 0) { u.guardT = 10; var lw2 = alliesOf(u).sort(function (a, b) { return a.hp / a.max - b.hp / b.max; })[0]; if (lw2) { lw2.shield += lw2.max * .08; if (!Du.noFx) V({ k: 'hex', u: lw2, col: '#8098b0', life: 1.2 }); } }
       if (stA(u, 'stun')) return;
       // 招式冷卻
       var cdm = u.md.cd * (wind(u.side) ? .6 : 1) * facMod(u.side, 'cd');
       u.moves.forEach(function (m) { m.t -= dt / cdm; });
       var ready = u.moves.filter(function (m) { return m.t <= 0 && castable(u, m.m); })[0];
-      if (ready) { cast(u, ready); ready.t = ready.m.cd; return; }
+      if (ready) { cast(u, ready); ready.t = ready.m.cd; if (u.tr.genius) u.moves.forEach(function (m) { if (m !== ready) m.t -= 3; }); return; }
       // 選目標：被嘲諷就打嘲諷者；混亂時打自己人
       var conf = stA(u, 'confuse');
       var cand = conf ? alliesOf(u).filter(function (v) { return v !== u; }) : foesOf(u);
@@ -1003,24 +1178,31 @@
       if (!cand.length) return;
       if (!conf && !(u.taunt && u.taunt.hp > 0)) {
         var nf = nearest(u, cand), gf = nf && dist(u, nf) > 5.5 ? facGoal(u) : null;
-        if (gf) { var fd = Math.hypot(gf.x - u.x, gf.y - u.y); if (fd > .9) { var fsp = u.spd * buf(u, 'spd') * (stA(u, 'slow') ? .6 : 1) * (inWater(u) ? .6 : 1); u.x += (gf.x - u.x) / fd * fsp * dt; u.y += (gf.y - u.y) / fd * fsp * dt; u.anim += dt * fsp; u.face = gf.x > u.x ? 1 : -1; } return; }
+        if (gf) { var fd = Math.hypot(gf.x - u.x, gf.y - u.y); if (fd > .9) { var fsp = u.spd * buf(u, 'spd') * trSpd(u) * (stA(u, 'slow') ? .6 : 1) * (inWater(u) ? .6 : 1); u.x += (gf.x - u.x) / fd * fsp * dt; u.y += (gf.y - u.y) / fd * fsp * dt; u.anim += dt * fsp; u.face = gf.x > u.x ? 1 : -1; } return; }
       }
       var t = !conf && u.taunt && u.taunt.hp > 0 ? u.taunt : (u.target && u.target.hp > 0 && cand.indexOf(u.target) >= 0 && dist(u, u.target) < u.range + 3 ? u.target : nearest(u, cand));
       u.target = t;
       var d = dist(u, t);
       u.face = t.x > u.x ? 1 : -1;
       if (d > u.range) {
-        var sp = u.spd * buf(u, 'spd') * (stA(u, 'slow') ? .6 : 1) * (inWater(u) ? .6 : 1);
+        var sp = u.spd * buf(u, 'spd') * trSpd(u) * (stA(u, 'slow') ? .6 : 1) * (inWater(u) ? .6 : 1);
         u.x += (t.x - u.x) / d * sp * dt; u.y += (t.y - u.y) / d * sp * dt; u.anim += dt * sp;
       } else {
         u.atkT -= dt * buf(u, 'spd');
         if (u.atkT <= 0) {
           u.atkT = u.aCd;
-          var ranged = u.range > 2, amt = (u.g.type === 'str' ? u.g.int * .54 : u.g.str) * 1.25 * u.md.atk * buf(u, 'atk') * (ranged ? u.md.ranged : 1) * facMod(u.side, 'atk');
+          var ranged = u.range > 2, amt = (u.g.type === 'str' ? u.g.int * .54 : u.g.str) * 1.25 * u.md.atk * buf(u, 'atk') * (ranged ? u.md.ranged : 1) * facMod(u.side, 'atk') * trAtk(u);
           if (ranged) Q.fx.push({ k: u.g.type === 'str' ? 'orb' : 'shot', x: u.x, y: u.y, x2: t.x, y2: t.y, t: 0, life: .22 });
           else u.lunge = .16;
-          var crit = Math.random() < u.g.agi / 900;
-          hit(u, t, amt * (crit ? 1.7 : 1), { int: u.g.type === 'str', big: crit, knock: crit ? .35 : .15 });
+          var crit = Math.random() < u.g.agi / 900 + (u.tr.crit ? .12 : 0);
+          var dn = hit(u, t, amt * (crit ? (u.tr.crit ? 2 : 1.7) : 1), { int: u.g.type === 'str', big: crit, knock: crit ? .35 : .15, normal: 1 });
+          if (dn && t.hp > 0) {
+            if (u.tr.double && Math.random() < .25) { hit(u, t, amt * .8, { int: u.g.type === 'str', knock: .1, normal: 1 }); Q.nums.push({ x: t.x, y: t.y - 2.1, txt: '連擊', t: 0, col: '#c8b070' }); }
+            if (u.tr.flameblade && Math.random() < .2) applyFx(t, { burn: 3 }, u);
+            if (u.tr.frost && Math.random() < .25) applyFx(t, { slow: 2 }, u);
+            if (u.tr.stunhit && Math.random() < .12) applyFx(t, { stun: .8 }, u);
+            if (u.tr.armorbreak && Math.random() < .25) applyFx(t, { weak: 3 }, u);
+          }
           if (crit) { stop(.08, 6); Q.nums.push({ x: t.x, y: t.y - 1.9, txt: '會心', t: 0, col: '#d8b060' }); } else if (!ranged) stop(.03, 2.5);
           sfx('hit');
         }
@@ -1185,22 +1367,23 @@
   function icon(x, flip) { var im = S.spriteImg(spr(x), { a: x.col, b: '#c8a858' }, 0, !!flip); var c = document.createElement('canvas'); c.width = c.height = 56; var gg = c.getContext('2d'); gg.imageSmoothingEnabled = false; var s = 56 / Math.max(im.width, im.height); gg.drawImage(im, (56 - im.width * s) / 2, (56 - im.height * s) / 2, im.width * s, im.height * s); return c.toDataURL(); }
   var iconCache = {};
   function ic(id) { return iconCache[id] || (iconCache[id] = icon(GBY[id])); }
+  function trChips(x) { var b = TRB[x.tb], t = TRS[x.ts]; return '<div class="dtr"><span class="tb" title="' + esc(b.d) + '">' + b.n + '</span><span class="ts" title="' + esc(t.d) + '">' + t.n + '</span></div>'; }
   function genCard(id, cls, extra) {
     var x = GBY[id];
     return '<div class="dcard ' + (cls || '') + '" data-g="' + id + '"><img src="' + ic(id) + '"><b>' + x.name + '</b><small>' + TYPE[x.type].name + '・' + { shu: '蜀', wei: '魏', wu: '吳', qun: '群' }[x.fac] + '</small>' +
-      '<div class="dst"><i>武 ' + x.str + '</i><i>統 ' + x.lead + '</i><i>智 ' + x.int + '</i><i>速 ' + x.agi + '</i></div>' +
-      '<div class="dmv">' + x.moves.map(function (m) { return '<span title="' + esc(MV[m].desc) + '">' + MV[m].name + '</span>'; }).join('') + '</div>' + (extra || '') + '</div>';
+      '<div class="dst"><i>武 ' + x.str + '</i><i>統 ' + x.lead + '</i><i>智 ' + x.int + '</i><i>速 ' + x.agi + '</i><i class="tp">兵力 ' + troops(x) + '</i></div>' +
+      trChips(x) + '<div class="dmv">' + x.moves.map(function (m) { return '<span title="' + esc(MV[m].desc) + '">' + MV[m].name + '</span>'; }).join('') + '</div>' + (extra || '') + '</div>';
   }
   function ui() {
     var u = $('duel-ui'); if (!u) return;
     var h = '';
     if (Q.phase === 'intro') {
       var st = stats();
-      h = '<div class="dpanel dintro"><h2>⚔ 名將對決</h2><p>你與電腦輪流從六十四位三國名將（魏、蜀、吳、群各十六位）中挑選五位，組成隊伍。<br>共五戰，先贏三戰者勝。每一戰換一種地形。</p>' +
+      h = '<div class="dpanel dintro"><h2>⚔ 名將對決</h2><p>你與電腦輪流從兩百位三國名將（魏、蜀、吳、群各五十位）中挑選五位，組成隊伍。<br>共五戰，先贏三戰者勝。每一戰換一種地形。</p>' +
         '<ul><li><b>陣型</b>：七種陣型互相剋制（鋒矢 › 鶴翼 › 長蛇 › 方圓 › 魚鱗 › 雁行 › 鋒矢），剋制對方傷害 +10%。</li>' +
         '<li><b>地形</b>：平原利騎兵、山地利弓兵、森林利火計、江河利江東武將、雪原拖慢全軍、城池利謀士與弓兵。</li>' +
         '<li><b>招式搭配</b>：每位武將有四招，每戰帶兩招。暈眩、灼燒、破甲、緩速可以和其他武將的招式「連攜」加倍傷害。</li>' +
-        '<li><b>羈絆</b>：五虎上將、曹魏虎將、江東英傑、臥龍冢虎……同隊會有加成。</li></ul>' +
+        '<li><b>特性</b>：每位武將有兩個特性：一個增益（自身或全軍的能力加成，或擅長某種地形），一個特殊能力（反擊、吸血、連擊、不屈、神醫、鬼才……）。</li><li><b>羈絆</b>：五虎上將、曹魏虎將、江東英傑、臥龍冢虎……同隊會有加成。</li></ul>' +
         '<p class="drec">戰績：' + st.w + ' 勝 ' + st.l + ' 敗</p>' +
         '<div class="dbtns"><button data-a="start" class="big">開始選將</button><button data-a="quit">回主選單</button></div></div>';
     } else if (Q.phase === 'draft') {
@@ -1208,8 +1391,8 @@
       h = '<div class="dpanel ddraft"><div class="dhead"><h3>選將　' + (my ? '<em>輪到你選</em>' : '<em class="cpu">電腦選擇中…</em>') + '</h3><span>' + (Q.first === 0 ? '你先手' : '電腦先手') + '・蛇形順序（' + Q.order.map(function (s, i) { return '<i class="' + (i === Q.turn ? 'on ' : '') + (s ? 'c' : 'p') + '">' + (s ? '電' : '你') + '</i>'; }).join('') + '）</span></div>' +
         '<div class="dteams"><div><b>我軍</b> ' + Q.mine.map(function (id) { return '<img src="' + ic(id) + '" title="' + GBY[id].name + '">'; }).join('') + '</div><div><b>電腦</b> ' + Q.cpu.map(function (id) { return '<img src="' + ic(id) + '" title="' + GBY[id].name + '">'; }).join('') + '</div></div>' +
         '<div class="dbonds">' + bondsHint(Q.mine) + '</div>' +
-        '<div class="dfilt">' + [['all', '全部'], ['wei', '魏'], ['shu', '蜀'], ['wu', '吳'], ['qun', '群']].map(function (f) { return '<button data-filt="' + f[0] + '" class="' + ((Q.filt || 'all') === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '<span>｜</span>' + [['all', '全兵種'], ['gen', '步將'], ['cav', '騎將'], ['bow', '弓將'], ['str', '謀士']].map(function (f) { return '<button data-tfilt="' + f[0] + '" class="' + ((Q.tfilt || 'all') === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '<label><input type="checkbox" data-hide="1"' + (Q.hideTaken ? ' checked' : '') + '> 隱藏已選</label></div>' +
-        '<div class="dgrid">' + GENS.filter(function (x) { var taken = Q.mine.indexOf(x.id) >= 0 || Q.cpu.indexOf(x.id) >= 0; return ((Q.filt || 'all') === 'all' || x.fac === Q.filt) && ((Q.tfilt || 'all') === 'all' || x.type === Q.tfilt) && !(Q.hideTaken && taken); }).map(function (x) { var taken = Q.mine.indexOf(x.id) >= 0 ? 'mine' : Q.cpu.indexOf(x.id) >= 0 ? 'cpu' : ''; return genCard(x.id, (taken ? 'taken ' + taken : my ? 'can' : ''), taken ? '<div class="tk">' + (taken === 'mine' ? '我軍' : '電腦') + '</div>' : ''); }).join('') + '</div>' +
+        '<div class="dfilt">' + [['all', '全部'], ['wei', '魏'], ['shu', '蜀'], ['wu', '吳'], ['qun', '群']].map(function (f) { return '<button data-filt="' + f[0] + '" class="' + ((Q.filt || 'all') === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '<span>｜</span>' + [['all', '全兵種'], ['gen', '步將'], ['cav', '騎將'], ['bow', '弓將'], ['str', '謀士']].map(function (f) { return '<button data-tfilt="' + f[0] + '" class="' + ((Q.tfilt || 'all') === f[0] ? 'on' : '') + '">' + f[1] + '</button>'; }).join('') + '<input type="search" id="dsearch" placeholder="搜尋名字" value="' + esc(Q.q || '') + '"><label><input type="checkbox" data-hide="1"' + (Q.hideTaken ? ' checked' : '') + '> 隱藏已選</label></div>' +
+        '<div class="dgrid">' + GENS.filter(function (x) { var taken = Q.mine.indexOf(x.id) >= 0 || Q.cpu.indexOf(x.id) >= 0; return (!Q.q || x.name.indexOf(Q.q) >= 0 || x.zi.indexOf(Q.q) >= 0) && ((Q.filt || 'all') === 'all' || x.fac === Q.filt) && ((Q.tfilt || 'all') === 'all' || x.type === Q.tfilt) && !(Q.hideTaken && taken); }).map(function (x) { var taken = Q.mine.indexOf(x.id) >= 0 ? 'mine' : Q.cpu.indexOf(x.id) >= 0 ? 'cpu' : ''; return genCard(x.id, (taken ? 'taken ' + taken : my ? 'can' : ''), taken ? '<div class="tk">' + (taken === 'mine' ? '我軍' : '電腦') + '</div>' : ''); }).join('') + '</div>' +
         '<div class="dbtns"><button data-a="quit">放棄，回主選單</button></div></div>';
     } else if (Q.phase === 'prep') {
       var tk = Q.terrs[Q.round], T = TERR[tk];
@@ -1219,7 +1402,7 @@
         '<div class="dforms">' + FORM_KEYS.map(function (k) { var F = FORMS[k], ok = formOK(Q.my, k); return '<button data-form="' + k + '" class="' + (Q.my.form === k ? 'on' : '') + (ok ? '' : ' dis') + '" title="' + esc(F.desc + (F.beats ? '；剋制 ' + FORMS[F.beats].name : '')) + '">' + F.name + '</button>'; }).join('') + '</div>' +
         '<p class="dfdesc">' + FORMS[Q.my.form].desc + (FORMS[Q.my.form].beats ? '　剋制：' + FORMS[FORMS[Q.my.form].beats].name : '') + (Q.lastMyForm ? '　（電腦可能會針對你上一戰的「' + FORMS[Q.lastMyForm].name + '」）' : '') + '</p>' +
         '<div class="dlayout">' + formSvg(Q.my) + '<div class="dlist">' + Q.my.team.map(function (m, i) {
-          return '<div class="drow" data-slot="' + i + '"><span class="pos">' + (i + 1) + '</span><img src="' + ic(m.g.id) + '"><b>' + m.g.name + '</b><button class="mvup" data-up="' + i + '" title="往前排">▲</button>' +
+          return '<div class="drow" data-slot="' + i + '"><span class="pos">' + (i + 1) + '</span><img src="' + ic(m.g.id) + '"><b>' + m.g.name + '</b>' + trChips(m.g).replace('dtr', 'dtr row') + '<button class="mvup" data-up="' + i + '" title="往前排">▲</button>' +
             '<div class="dmvs">' + m.g.moves.map(function (id) { var x = MV[id], on = m.load.indexOf(id) >= 0, tb = (x.t && x.t[tk]) || (x.tag === 'fire' && T.fire) ? ' tb' : ''; return '<button data-mv="' + i + ':' + id + '" class="' + (on ? 'on' : '') + tb + '" title="' + esc(x.desc + '（冷卻 ' + x.cd + ' 秒）') + '">' + x.name + '</button>'; }).join('') + '</div></div>';
         }).join('') + '</div></div>' +
         '<div class="dcombo"><b>羈絆</b> ' + (bondsOf(Q.my.team.map(function (m) { return m.g.id; })).map(function (b) { return '<i>' + b.b.name + '</i>'; }).join('') || '<small>（無）</small>') +
@@ -1294,6 +1477,7 @@
     Du.noFx = false; Q.vfx = []; Q.parts = [];
     return { score: Q.score.slice(), log: Q.log.slice() };
   };
+  Du.troops = troops;
   Du.cast = cast; Du.makeUnits = makeUnits; Du.setupTeams = setupTeams;
   Du.GENS = GENS; Du.MV = MV; Du.FORMS = FORMS; Du.TERR = TERR; Du.BONDS = BONDS; Du.Q = Q; Du.step = step; Du.bondsOf = bondsOf; Du.combosOf = combosOf;
 })();
