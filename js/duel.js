@@ -284,7 +284,7 @@
     return md;
   }
   function makeUnits() {
-    Q.units = []; Q.fx = []; Q.nums = []; Q.t = 0; Q.freeze = 0; Q.shake = 0; Q.banner = null;
+    Q.units = []; Q.fx = []; Q.nums = []; Q.t = 0; Q.freeze = 0; Q.shake = 0;
     [Q.my, Q.ai].forEach(function (side, s) {
       var foe = s === 0 ? Q.ai : Q.my, F = FORMS[side.form];
       side.team.forEach(function (m, i) {
@@ -367,7 +367,7 @@
     var st = x.st === 'int' ? u.g.int : u.g.str;
     var base = st * (x.pow || 1) * 1.3 * u.md.atk * buf(u, 'atk') * u.md.move * (x.t && x.t[tk] ? x.t[tk] : 1) * (x.tag === 'fire' ? u.md.fire : 1);
     var o = { vs: x.vs, int: x.st === 'int', big: 1 };
-    Q.banner = { txt: u.g.name + '「' + x.name + '」', side: side, t: 0 };
+    u.say = { txt: x.name, t: 0 };
     u.mvAnim = .45; sfx('skill');
     var c = nearest(u, fs);
     function fx2(t) { applyFx(t, x.fx, u); }
@@ -594,19 +594,19 @@
       g.globalAlpha = 1; return true;
     });
     g.restore();
-    // 招式名稱橫幅
-    if (Q.banner) {
-      Q.banner.t += dt; var bk = Q.banner.t;
-      if (bk > 1.1) Q.banner = null;
-      else {
-        var a2 = Math.min(1, bk * 6, (1.1 - bk) * 4);
-        g.globalAlpha = a2; g.fillStyle = 'rgba(16,12,8,.78)'; g.fillRect(0, 56, W, 46);
-        g.fillStyle = Q.banner.side === 0 ? '#9ab8d0' : '#d8a088'; g.fillRect(0, 56, W, 2); g.fillRect(0, 100, W, 2);
-        g.font = 'bold 26px "Noto Serif TC", serif'; g.textAlign = 'center'; g.fillStyle = '#e8dcb8';
-        g.fillText(Q.banner.txt, W / 2 + (Q.banner.side === 0 ? -1 : 1) * (1 - Math.min(1, bk * 5)) * 120, 89);
-        g.globalAlpha = 1;
-      }
-    }
+    // 招式名稱：寫在施放的武將頭上
+    Q.units.forEach(function (u) {
+      if (!u.say) return;
+      u.say.t += dt; var k = u.say.t;
+      if (k > 1.2 || u.hp <= 0) { u.say = null; return; }
+      var a2 = Math.min(1, k * 8, (1.2 - k) * 4), sx = px(u.x), sy = px(u.y) - 92 - Math.min(1, k * 6) * 6;
+      g.globalAlpha = a2; g.font = 'bold 16px "Noto Serif TC", serif'; g.textAlign = 'center';
+      var tw = g.measureText(u.say.txt).width + 14;
+      g.fillStyle = 'rgba(16,12,8,.82)'; g.fillRect(sx - tw / 2, sy - 16, tw, 22);
+      g.fillStyle = u.side === 0 ? '#9ab8d0' : '#d8a088'; g.fillRect(sx - tw / 2, sy + 5, tw, 2);
+      g.fillStyle = '#e8dcb8'; g.fillText(u.say.txt, sx, sy);
+      g.globalAlpha = 1;
+    });
     // 上方的比分與時間
     if (Q.phase === 'battle' || Q.phase === 'roundEnd') {
       g.fillStyle = 'rgba(16,12,8,.72)'; g.fillRect(W / 2 - 150, 6, 300, 40);
