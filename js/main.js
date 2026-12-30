@@ -132,7 +132,7 @@
 
   function showTitle() {
     $('title').hidden = false; $('game').hidden = true;
-    var h = S.Duel ? '<div class="duel-entry"><button id="btn-duel">⚔ 名將對決</button><span>從兩百位名將中挑五位，與電腦五戰三勝：陣型、地形、招式搭配</span></div>' : '';
+    var h = S.Duel ? '<div class="duel-entry"><button id="btn-duel">⚔ 名將對決</button><span>從兩百位名將中挑五位，與電腦五戰三勝：陣型、地形、招式搭配</span></div>' : ''; if (S.SLG) h += '<div class="duel-entry"><button id="btn-slg">🗺 群雄戰記</button><span>三國戰棋：在地圖上排兵布陣，接戰時進入自動交戰（劉備篇・五章）</span></div>';
     h += '<div class="slots">';
     for (var i = 0; i < SLOTS; i++) {
       var d = S.loadSlot(i);
@@ -161,6 +161,7 @@
     var b = ev.target.closest('button');
     if (!b) return;
     if (b.id === 'btn-duel') { S.Duel.open(); return; }
+    if (b.id === 'btn-slg') { S.SLG.open(); return; }
     if (b.dataset.load != null) startGame(+b.dataset.load, S.loadSlot(+b.dataset.load));
     else if (b.dataset.new != null) showPicker(+b.dataset.new);
     else if (b.dataset.del != null) {           // 刪除要問兩次，以免誤刪

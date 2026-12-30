@@ -453,14 +453,18 @@
   var cv, g, W = 960, Hh = 540, TS = 30, FW = 32, FH = 18;
 
   // ════════════════ 開啟／關閉 ════════════════
-  Du.open = function () {
+  function ensureOverlay() {
     if (!$('duel')) {
-      var sec = document.createElement('section'); sec.id = 'duel';
+      var sec = document.createElement('section'); sec.id = 'duel'; sec.hidden = true;
       sec.innerHTML = '<canvas id="duel-cv" width="960" height="540"></canvas><div id="duel-ui"></div>';
       document.body.appendChild(sec);
       $('duel-ui').addEventListener('click', onClick);
       $('duel-ui').addEventListener('input', function (ev) { if (ev.target.id !== 'dsearch') return; Q.q = ev.target.value.trim(); var pos = ev.target.selectionStart; ui(); var el = $('dsearch'); if (el) { el.focus(); el.setSelectionRange(pos, pos); } });
     }
+    cv = $('duel-cv'); g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+  }
+  Du.open = function () {
+    ensureOverlay(); Q.skirm = null;
     cv = $('duel-cv'); g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
     $('duel').hidden = false; $('title').hidden = true;
     Q.open = true; Q.phase = 'intro'; Q.terr = 'plain'; Q.units = [];
@@ -622,6 +626,7 @@
     if (!o.dot && Q.facs && !o.fac) powderCheck(t.x, t.y, .2);
     if (!o.dot) { var dir = t.x > a.x ? 1 : -1; t.kx = (o.knock || .18) * dir; }
     if (t.hp <= 0) {
+      if (a.tr) a.kills = (a.kills || 0) + 1;
       t.hp = 0; t.dead = 1; Q.fx.push({ k: 'puff', x: t.x, y: t.y, t: 0, life: .6 }); sfx('die');
       Q.units.forEach(function (v) { if (v.hp > 0 && v.side === t.side && v.tr && v.tr.revenge) { v.buf.push({ k: { atk: 1.15 }, t: 999 }); Q.nums.push({ x: v.x, y: v.y - 2, txt: '復仇', t: 0, col: '#c88a6a' }); } });
     } else if (o.normal && t.tr && t.tr.counter && a.tr && a.range < 2 && a.hp > 0 && Math.random() < .3) {
@@ -1216,14 +1221,15 @@
     us.forEach(function (u) { if (u.hp > 0) facCollide(u); u.x = clamp(u.x, .6, FW - .6); u.y = clamp(u.y, 1.2, FH - .4); });
     // 勝負
     var A = alive(0).length, B = alive(1).length;
-    if (!A || !B || Q.t > 90) {
+    if (!A || !B || Q.t > (Q.tlim || 90)) {
       var w;
       if (!A && !B) w = 1; else if (!A) w = 1; else if (!B) w = 0;
       else { var ha = alive(0).reduce(function (s, u) { return s + u.hp / u.max; }, 0), hb = alive(1).reduce(function (s, u) { return s + u.hp / u.max; }, 0); w = ha >= hb ? 0 : 1; }
-      endRound(w, Q.t > 90);
+      endRound(w, Q.t > (Q.tlim || 90));
     }
   }
   function endRound(w, timeout) {
+    if (Q.skirm) return skirmEnd(w, timeout);
     Q.score[w]++;
     var mvp = Q.units.filter(function (u) { return u.side === w; }).sort(function (a, b) { return b.dmg - a.dmg; })[0];
     Q.log.push({ round: Q.round, terr: Q.terrs[Q.round], w: w, timeout: timeout, mvp: mvp && mvp.g.name, myForm: Q.my.form, aiForm: Q.ai.form });
@@ -1339,7 +1345,11 @@
       g.globalAlpha = 1;
     });
     // 上方的比分與時間
-    if (Q.phase === 'battle' || Q.phase === 'roundEnd') {
+    if (Q.skirm && (Q.phase === 'battle' || Q.phase === 'skirmEnd')) {
+      g.fillStyle = 'rgba(16,12,8,.72)'; g.fillRect(W / 2 - 190, 6, 380, 40);
+      g.font = 'bold 17px "Noto Serif TC", serif'; g.textAlign = 'center'; g.fillStyle = '#e8dcb8'; g.fillText(Q.skirm.opt.title || '交戰', W / 2, 26);
+      g.font = '12px "Noto Serif TC", serif'; g.fillStyle = '#b8ac90'; g.fillText(TERR[Q.terrs[0]].name + '　剩餘 ' + Math.max(0, Q.tlim - Q.t).toFixed(0) + ' 秒', W / 2, 41);
+    } else if (Q.phase === 'battle' || Q.phase === 'roundEnd') {
       g.fillStyle = 'rgba(16,12,8,.72)'; g.fillRect(W / 2 - 150, 6, 300, 40);
       g.font = 'bold 18px "Noto Serif TC", serif'; g.textAlign = 'center'; g.fillStyle = '#e8dcb8';
       g.fillText('我軍 ' + Q.score[0] + ' ： ' + Q.score[1] + ' 電腦', W / 2, 26);
@@ -1477,7 +1487,40 @@
     Du.noFx = false; Q.vfx = []; Q.parts = [];
     return { score: Q.score.slice(), log: Q.log.slice() };
   };
-  Du.troops = troops;
+  Du.troops = troops; Du.TRB = TRB; Du.TRS = TRS; Du.TYPE = TYPE; Du.TERR = TERR; Du.spr = spr;
+  // ════════════════ 給戰棋用的「交戰」：雙方各 1～5 人，打到時間到或一方全滅 ════════════════
+  // opt = { A: [{ g, load, hp, max, ref }], B: [...], terr, title, time, defSide, defMul, instant }
+  // cb(result)：result.A / result.B 依序是 { ref, hp, dmg, kills }，result.win = 0 / 1 / null（時間到）
+  Du.skirmish = function (opt, cb) {
+    ensureOverlay();
+    Q.skirm = { opt: opt, cb: cb }; Q.terrs = [opt.terr || 'plain']; Q.round = 0; Q.score = [0, 0]; Q.log = []; Q.facPlan = [[]];
+    Q.my = { team: opt.A.map(function (a) { return { g: a.g, load: a.load }; }), form: opt.formA || 'yulin' };
+    Q.ai = { team: opt.B.map(function (a) { return { g: a.g, load: a.load }; }), form: opt.formB || 'yulin' };
+    makeUnits();
+    Q.tlim = opt.time || 16;
+    var ia = 0, ib = 0;
+    Q.units.forEach(function (u) {
+      var src = u.side === 0 ? opt.A[ia++] : opt.B[ib++];
+      u.ref = src.ref; u.hp = src.hp; u.max = src.max; u.kills = 0;
+      u.x += u.side === 0 ? 2 : -2;
+      if (opt.defSide === u.side && opt.defMul) u.md.def *= opt.defMul;
+    });
+    Q.phase = 'battle';
+    if (opt.instant) {
+      Du.noFx = true; var n = 0; while (Q.phase === 'battle' && n++ < 4000) step(.05); Du.noFx = false;
+      return;
+    }
+    Q.speed = opt.speed || Q.speed || 1;
+    $('duel').hidden = false; Q.open = true; ui();
+    if (!Q.raf) loop();
+  };
+  function skirmEnd(w, timeout) {
+    var sk = Q.skirm, res = { A: [], B: [], win: timeout ? null : w };
+    Q.units.forEach(function (u) { (u.side === 0 ? res.A : res.B).push({ ref: u.ref, hp: Math.max(0, Math.round(u.hp)), dmg: Math.round(u.dmg), kills: u.kills || 0 }); });
+    Q.phase = 'skirmEnd'; ui();
+    function done() { Q.skirm = null; Q.vfx = []; Q.parts = []; Q.dim = 0; if (!sk.opt.instant) { Q.open = false; $('duel').hidden = true; } sk.cb(res); }
+    if (sk.opt.instant) Promise.resolve().then(done); else setTimeout(done, Du.fast ? 0 : 900);
+  }
   Du.cast = cast; Du.makeUnits = makeUnits; Du.setupTeams = setupTeams;
   Du.GENS = GENS; Du.MV = MV; Du.FORMS = FORMS; Du.TERR = TERR; Du.BONDS = BONDS; Du.Q = Q; Du.step = step; Du.bondsOf = bondsOf; Du.combosOf = combosOf;
 })();
